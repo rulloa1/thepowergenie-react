@@ -261,7 +261,7 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
   const connection = useConnectionState();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const [previousInput, setPreviousInput] = useState<{ id: string; enabled: boolean } | null>(null);
+  const [previousInput, setPreviousInput] = useState<{ id: string | undefined; enabled: boolean } | null>(null);
 
   const [autoConnect, setAutoConnect] = useState(() => {
     try { return localStorage.getItem(preferenceKey) === 'true'; }
@@ -269,12 +269,12 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
   });
   const autoAttempted = useRef(false);
 
-  const setInput = async (id: string, enabled: boolean, voice: boolean) => {
+  const setInput = async (id: string | undefined, enabled: boolean, voice: boolean) => {
     const options = {
-      deviceId: { exact: id },
       echoCancellation: !voice,
       noiseSuppression: !voice,
       autoGainControl: !voice,
+      ...(id !== undefined ? { deviceId: { exact: id } } : {}),
     };
     if (!enabled) await room.localParticipant.setMicrophoneEnabled(false);
     if (!(await room.switchActiveDevice('audioinput', id, true))) {
@@ -299,7 +299,7 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
       const cable = devices.find((device) => device.kind === 'audioinput' && /^CABLE Output(?:\s|$)/i.test(device.label));
       if (!cable) throw new Error('CABLE Output is unavailable. Enable VB-CABLE in Windows Sound.');
       restore = {
-        id: room.getActiveDevice('audioinput') || 'default',
+        id: room.getActiveDevice('audioinput'),
         enabled: room.localParticipant.isMicrophoneEnabled,
       };
       setPreviousInput(restore);
