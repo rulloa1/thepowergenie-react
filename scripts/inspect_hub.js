@@ -33,6 +33,59 @@ async function run() {
     const data = await res.json();
     console.log('Hub Profiles:', data);
 
+    const usersRes = await fetch(`${url}/auth/v1/admin/users`, {
+      headers: {
+        apikey: key,
+        authorization: `Bearer ${key}`,
+      },
+    });
+    console.log('Auth Users Status:', usersRes.status);
+    if (usersRes.ok) {
+      const usersData = await usersRes.json();
+      console.log('Auth Users:', usersData.users ? usersData.users.map(u => ({ id: u.id, email: u.email, confirmed_at: u.confirmed_at })) : usersData);
+    }
+
+    const linkRes = await fetch(`${url}/auth/v1/admin/generate_link`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        authorization: `Bearer ${key}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        type: 'magiclink',
+        email: 'powergeniesunrun@gmail.com',
+      }),
+    });
+    console.log('Generate Link Status:', linkRes.status);
+    if (linkRes.ok) {
+      const linkData = await linkRes.json();
+      console.log('Link data properties:', Object.keys(linkData));
+      console.log('Action link preview:', linkData.action_link ? linkData.action_link.slice(0, 80) : 'none');
+    } else {
+      console.log('Generate link failed:', await linkRes.text());
+    }
+
+    const otpRes = await fetch(`${url}/auth/v1/otp`, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        email: 'powergeniesunrun@gmail.com',
+        options: {
+          emailRedirectTo: 'https://thepowergenie.com/dashboard',
+        },
+      }),
+    });
+    console.log('OTP Send Status:', otpRes.status);
+    if (!otpRes.ok) {
+      console.log('OTP Error:', await otpRes.text());
+    } else {
+      console.log('OTP sent successfully via Supabase Auth email service!');
+    }
+
     const allowRes = await fetch(`${url}/rest/v1/hub_allowlist?select=*`, {
       headers: {
         apikey: key,
