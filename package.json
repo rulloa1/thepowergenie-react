@@ -11,6 +11,7 @@
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.server.json && tsc -p api/tsconfig.json && vite build && tsx scripts/prerender-legal.ts",
     "test": "vitest run && tsx --test tests/*.test.ts",
     "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit && tsc -p api/tsconfig.json --noEmit",
+    "connect-calendar": "tsx scripts/connect_calendar.ts",
     "preview": "vite preview"
   },
   "dependencies": {
