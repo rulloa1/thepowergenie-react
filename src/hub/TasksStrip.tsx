@@ -55,13 +55,24 @@ export default function TasksStrip({ onOpenLead, onOpenPricing, sample = false }
         </Notice>
       )}
       {error && <Notice tone="error">{error}</Notice>}
-      <details className="rounded-2xl border border-hub-line bg-hub-surface p-3.5">
+      <details className="rounded-2xl border border-hub-line bg-hub-surface/80 p-3.5 backdrop-blur-md transition-all">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-base font-bold text-hub-ink">
           <span className="inline-flex items-center gap-2">
-            <ClipboardList className="h-4 w-4 text-hub-accent-ink" aria-hidden="true" /> Tasks
-            <span className="text-sm font-semibold text-hub-soft">{list.length}</span>
+            <ClipboardList className="h-4 w-4 text-hub-accent-ink" aria-hidden="true" />
+            <span>Tasks</span>
+            <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-xs font-bold text-amber-400">
+              {list.length}
+            </span>
           </span>
-          <ChevronDown className="h-4 w-4 text-hub-soft" aria-hidden="true" />
+          <div className="flex items-center gap-2.5">
+            {list.length > 0 && (
+              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+                <span>Next:</span>
+                <span className="text-slate-200">{list[0].leadName ? `${list[0].leadName} · ${list[0].title}` : list[0].title}</span>
+              </span>
+            )}
+            <ChevronDown className="h-4 w-4 text-hub-soft transition-transform duration-200" aria-hidden="true" />
+          </div>
         </summary>
         {list.length > SHOWN && (
           <button type="button" className="mt-2 text-[0.82rem] font-semibold text-hub-link hover:underline" onClick={() => setAll(!all)}>

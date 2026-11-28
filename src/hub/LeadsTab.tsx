@@ -1165,15 +1165,24 @@ export default function LeadsTab({
                         <button type="button" onClick={() => toggle(lead)} aria-expanded={selected} className="min-w-0 flex-1 text-left">
                           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             <span className={cn('text-xl font-bold leading-tight text-hub-ink', lead.cancelled && 'line-through')}>{lead.name}</span>
-                            {lead.unseen && <span className="text-sm font-bold text-hub-accent-ink">New</span>}
+                            {lead.unseen && (
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-400 shadow-sm animate-pulse">
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> New
+                              </span>
+                            )}
                           </span>
-                          <span className="mt-1 block text-base leading-snug text-hub-soft">{lead.address || 'No address yet'}</span>
+                          <span className="mt-1 flex items-center gap-1.5 text-sm leading-snug text-hub-soft">
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                            <span className={!lead.address ? 'italic text-slate-500' : 'text-slate-300'}>
+                              {lead.address || 'No address yet'}
+                            </span>
+                          </span>
                         </button>
                         <div className="customers-card-actions flex flex-wrap items-center gap-2">
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-[38px] px-3 text-sm font-semibold"
+                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-700 hover:text-white transition-all shadow-sm"
                             onClick={(e) => {
                               e.stopPropagation();
                               setFormError(null);
@@ -1181,36 +1190,36 @@ export default function LeadsTab({
                             }}
                             title={`Edit ${lead.name}`}
                           >
-                            <Pencil className="h-3.5 w-3.5" /> Edit
+                            <Pencil className="h-3.5 w-3.5 text-slate-400" /> Edit
                           </Button>
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-[38px] px-3 text-sm font-semibold"
+                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 hover:border-sky-500/50 transition-all shadow-sm"
                             onClick={(e) => {
                               e.stopPropagation();
                               setRoofDesigner({ open: true, lead });
                             }}
                             title={`Create or edit roof design for ${lead.name}`}
                           >
-                            <Compass className="h-3.5 w-3.5 text-hub-accent-ink" /> Roof design
+                            <Compass className="h-3.5 w-3.5 text-sky-400" /> Roof design
                           </Button>
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-[38px] px-3 text-sm font-semibold"
+                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 hover:border-amber-500/50 transition-all shadow-sm"
                             onClick={(e) => {
                               e.stopPropagation();
                               setProposalCreator({ open: true, lead });
                             }}
                             title={`Create proposal for ${lead.name}`}
                           >
-                            <FileText className="h-3.5 w-3.5 text-hub-primary" /> Create proposal
+                            <FileText className="h-3.5 w-3.5 text-amber-400" /> Create proposal
                           </Button>
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-[38px] px-2.5 text-sm font-semibold text-hub-danger hover:border-hub-danger-line hover:bg-hub-danger-soft"
+                            className="min-h-[38px] px-2.5 text-xs font-semibold rounded-xl border border-rose-500/25 bg-rose-500/5 text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/15 transition-all shadow-sm"
                             onClick={(e) => {
                               e.stopPropagation();
                               setDeleteError(null);
@@ -1221,30 +1230,45 @@ export default function LeadsTab({
                             <Trash2 className="h-3.5 w-3.5" /> Delete
                           </Button>
                           {lead.source === 'customer' && (
-                            <ConferenceRoomButton className="w-full shrink-0 sm:w-auto" onClick={() => setConferenceLead(lead)} />
+                            <ConferenceRoomButton className="min-h-[38px] px-3 text-xs font-bold w-full shrink-0 sm:w-auto shadow-md" onClick={() => setConferenceLead(lead)} />
                           )}
                         </div>
                       </div>
                       <button type="button" onClick={() => toggle(lead)} aria-expanded={selected} className="customers-card-summary mt-4 w-full text-left">
-                        <dl className="customers-facts grid grid-cols-2 gap-x-4 gap-y-3">
-                          <div>
-                            <dt className="text-sm font-semibold text-hub-soft">Stage</dt>
-                            <dd className="m-0 text-lg font-bold text-hub-ink">{lead.stage || lead.source === 'customer' ? stageLabel(lead.stage || 'bill_received') : 'New inquiry'}</dd>
+                        <dl className="customers-facts grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                          <div className="customer-fact-card">
+                            <dt className="text-[11px] font-semibold text-hub-soft uppercase tracking-wider">Stage</dt>
+                            <dd className="m-0 mt-1 flex items-center gap-1.5 text-sm font-bold text-hub-ink truncate">
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.5)]" />
+                              <span className="truncate">{lead.stage || lead.source === 'customer' ? stageLabel(lead.stage || 'bill_received') : 'New inquiry'}</span>
+                            </dd>
                           </div>
-                          <div>
-                            <dt className="text-sm font-semibold text-hub-soft">Next step</dt>
-                            <dd className="m-0 text-lg font-bold text-hub-ink">{next}</dd>
+                          <div className="customer-fact-card">
+                            <dt className="text-[11px] font-semibold text-hub-soft uppercase tracking-wider">Next step</dt>
+                            <dd className="m-0 mt-1 flex items-center gap-1.5 text-sm font-bold text-hub-ink truncate">
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.5)]" />
+                              <span className="truncate">{next}</span>
+                            </dd>
                           </div>
-                          <div>
-                            <dt className="text-sm font-semibold text-hub-soft">Due</dt>
-                            <dd className={cn('m-0 text-lg font-bold', due.overdue ? 'text-hub-danger' : 'text-hub-ink')}>{due.text}</dd>
+                          <div className="customer-fact-card">
+                            <dt className="text-[11px] font-semibold text-hub-soft uppercase tracking-wider">Due</dt>
+                            <dd className="m-0 mt-1 flex items-center gap-1.5 text-sm font-bold truncate">
+                              <span className={cn('h-2 w-2 shrink-0 rounded-full', due.overdue ? 'bg-rose-400 shadow-[0_0_8px_rgba(244,63,94,0.5)]' : 'bg-slate-400')} />
+                              <span className={cn('truncate', due.overdue ? 'text-hub-danger' : 'text-hub-ink')}>{due.text}</span>
+                            </dd>
                           </div>
-                          <div>
-                            <dt className="text-sm font-semibold text-hub-soft">Savings estimate</dt>
-                            <dd className="m-0 text-lg font-bold text-hub-ink">{savings}</dd>
+                          <div className="customer-fact-card">
+                            <dt className="text-[11px] font-semibold text-hub-soft uppercase tracking-wider">Savings estimate</dt>
+                            <dd className="m-0 mt-1 flex items-center gap-1.5 text-sm font-bold truncate">
+                              <span className={cn('h-2 w-2 shrink-0 rounded-full', savings.includes('$') ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-slate-500')} />
+                              <span className={cn('truncate', savings.includes('$') ? 'text-emerald-400' : 'text-hub-ink')}>{savings}</span>
+                            </dd>
                           </div>
                         </dl>
-                        <span className="customers-details-link mt-3 flex items-center gap-2 text-sm font-semibold text-hub-link">{selected ? 'Hide details' : 'View customer details'}{selected ? <ChevronUp size={15} /> : <ChevronDown size={15} />}</span>
+                        <span className="customers-details-link mt-3 flex items-center gap-1.5 text-xs font-semibold text-hub-link hover:text-hub-accent-ink transition-colors">
+                          {selected ? 'Hide details' : 'View customer details'}
+                          {selected ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                        </span>
                       </button>
                     </div>
                   );
