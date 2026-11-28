@@ -140,17 +140,17 @@ function UsageHistory({ points }: { points: Lead['usageHistory'] }) {
   const withYear = years.size > 1;
   const summary = points.map((point) => `${point.month} ${Math.round(point.kwh).toLocaleString('en-US')} kWh`).join(', ');
   return (
-    <div className="rounded-xl border border-hub-line bg-hub-muted p-3">
+    <div className="rounded-xl border border-slate-700/60 bg-slate-900/60 p-3.5 backdrop-blur-md shadow-sm">
       <div className="overflow-x-auto" role="img" aria-label={`Monthly usage: ${summary}`}>
         <div className="flex h-28 items-end gap-2" style={{ minWidth: Math.max(points.length * 38, 160) }}>
           {points.map((point) => (
             <div key={point.month} className="flex min-w-8 flex-1 flex-col items-center justify-end gap-1.5" title={`${point.month}: ${point.kwh} kWh`}>
-              <span className="text-xs font-extrabold text-hub-ink">{Math.round(point.kwh)}</span>
+              <span className="text-xs font-extrabold text-white">{Math.round(point.kwh)}</span>
               <div
-                className="w-full rounded-t-md bg-gradient-to-t from-hub-chart to-hub-chart-top"
+                className="w-full rounded-t-md bg-gradient-to-t from-blue-600 to-cyan-400"
                 style={{ height: `${Math.max(10, (point.kwh / max) * 62)}px` }}
               />
-              <span className="text-xs font-bold text-hub-soft">{monthLabel(point.month, withYear)}</span>
+              <span className="text-xs font-bold text-slate-400">{monthLabel(point.month, withYear)}</span>
             </div>
           ))}
         </div>
@@ -161,14 +161,14 @@ function UsageHistory({ points }: { points: Lead['usageHistory'] }) {
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-xl border border-hub-line bg-hub-muted p-3">
-      <dt className="text-xs font-bold uppercase tracking-wider text-hub-soft">{label}</dt>
-      <dd className="m-0 mt-1 break-words text-base font-extrabold text-hub-ink">{children}</dd>
+    <div className="min-w-0 rounded-xl border border-slate-700/60 bg-slate-900/60 p-3 backdrop-blur-md shadow-sm transition-all hover:border-slate-600/70">
+      <dt className="text-xs font-bold uppercase tracking-wider text-slate-400">{label}</dt>
+      <dd className="m-0 mt-1 break-words text-base font-extrabold text-white">{children}</dd>
     </div>
   );
 }
 
-const chipClass = 'inline-flex items-center gap-1.5 rounded-lg border border-hub-line bg-hub-muted px-3 py-1.5 text-xs font-bold text-hub-link no-underline hover:bg-hub-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hub-focus';
+const chipClass = 'inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-800/60 px-3 py-1.5 text-xs font-bold text-sky-300 no-underline hover:bg-slate-700 hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 shadow-sm';
 
 const SIGNED_URL_SECONDS = 120;
 
@@ -224,15 +224,15 @@ function TwoStepOutreachBar({ lead }: { lead: Lead }) {
   };
 
   return (
-    <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-hub-accent-line bg-hub-accent-soft p-2.5 text-[0.8rem]">
-      <span className="text-[0.72rem] font-bold uppercase tracking-wider text-hub-accent-ink">
+    <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border border-sky-500/30 bg-sky-950/40 p-2.5 text-[0.8rem] backdrop-blur-md">
+      <span className="text-[0.72rem] font-bold uppercase tracking-wider text-sky-300">
         2-Step Review Request:
       </span>
       {lead.phone && (
         <a
           href={generateTwoStepReviewSmsUrl(lead)}
           onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1 rounded-md bg-hub-accent-fill px-2.5 py-1 text-[0.74rem] font-bold text-hub-on-accent no-underline shadow-sm hover:bg-hub-accent-fill-hover"
+          className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-blue-600 to-cyan-600 px-2.5 py-1 text-[0.74rem] font-bold text-white no-underline shadow-sm hover:from-blue-500 hover:to-cyan-500 transition-all"
           title="Open SMS app with 2-step review request"
         >
           <Phone className="h-3 w-3" /> Text 2 Steps
@@ -241,10 +241,10 @@ function TwoStepOutreachBar({ lead }: { lead: Lead }) {
       <button
         type="button"
         onClick={handleCopyText}
-        className="inline-flex items-center gap-1 rounded-md border border-hub-control bg-hub-surface px-2 py-1 text-[0.74rem] font-medium text-hub-soft hover:bg-hub-muted"
+        className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-[0.74rem] font-medium text-slate-300 hover:bg-slate-700 hover:text-white transition-all"
         title="Copy SMS text to clipboard"
       >
-        {copiedType === 'text' ? <Check className="h-3 w-3 text-hub-success-ink" /> : <Copy className="h-3 w-3" />}
+        {copiedType === 'text' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
         {copiedType === 'text' ? 'Copied Text!' : 'Copy Text'}
       </button>
 
@@ -252,7 +252,7 @@ function TwoStepOutreachBar({ lead }: { lead: Lead }) {
         <a
           href={generateTwoStepReviewEmailUrl(lead)}
           onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center gap-1 rounded-md border border-hub-on-primary bg-hub-primary px-2.5 py-1 text-[0.74rem] font-bold text-hub-on-primary no-underline shadow-sm hover:bg-hub-primary-hover"
+          className="inline-flex items-center gap-1 rounded-lg border border-blue-400/40 bg-blue-600 px-2.5 py-1 text-[0.74rem] font-bold text-white no-underline shadow-sm hover:bg-blue-500 transition-all"
           title="Open email client with 2-step review request"
         >
           <Mail className="h-3 w-3" /> Email 2 Steps
@@ -1000,56 +1000,61 @@ export default function LeadsTab({
         </div>
         <div className="customers-actions">
           {feed.writesEnabled && (
-            <Button type="button" variant="accent" className="customers-add" onClick={() => { setFormError(null); setEditor({ mode: 'create', lead: null }); }}>
+            <Button
+              type="button"
+              variant="accent"
+              className="customers-add min-h-11 px-4 text-sm font-bold bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white shadow-md shadow-blue-600/30 border border-cyan-400/30 rounded-xl transition-all active:scale-[0.98]"
+              onClick={() => { setFormError(null); setEditor({ mode: 'create', lead: null }); }}
+            >
               <Plus className="h-4 w-4" /> Add customer
             </Button>
           )}
           <Button
             type="button"
             variant="ghost"
-            className="min-h-12 w-full px-4 text-base sm:w-auto"
+            className="min-h-11 w-full px-4 text-sm font-semibold rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20 hover:border-sky-400/60 shadow-sm transition-all active:scale-[0.98] sm:w-auto"
             onClick={() => setRoofDesigner({ open: true, lead: null })}
           >
-            <Compass className="h-4 w-4 text-hub-accent-ink" /> Create roof design
+            <Compass className="h-4 w-4 text-sky-400" /> Create roof design
           </Button>
           <Button
             type="button"
             variant="ghost"
-            className="min-h-12 w-full px-4 text-base sm:w-auto"
+            className="min-h-11 w-full px-4 text-sm font-semibold rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 hover:border-amber-400/60 shadow-sm transition-all active:scale-[0.98] sm:w-auto"
             onClick={() => setProposalCreator({ open: true, lead: null })}
           >
-            <FileText className="h-4 w-4 text-hub-primary" /> Create proposal
+            <FileText className="h-4 w-4 text-amber-400" /> Create proposal
           </Button>
           <details className="relative">
-            <summary className="flex min-h-12 cursor-pointer list-none items-center rounded-xl border border-hub-line bg-hub-surface px-4 text-base font-bold text-hub-ink">More</summary>
-            <div className="absolute right-0 z-20 mt-2 grid min-w-44 gap-1 rounded-xl border border-hub-line bg-hub-surface p-2 shadow-xl">
-              <Button type="button" variant="ghost" className="min-h-11 justify-start px-3 text-base" onClick={() => setPricingOpen(true)}>
-                <Settings2 className="h-4 w-4" /> Pricing
+            <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-xl border border-slate-700/80 bg-slate-800/60 px-4 text-sm font-bold text-slate-200 hover:bg-slate-800 hover:border-slate-600 shadow-sm transition-all">More</summary>
+            <div className="absolute right-0 z-20 mt-2 grid min-w-44 gap-1 rounded-xl border border-slate-700/80 bg-slate-900/95 p-2 shadow-2xl backdrop-blur-xl">
+              <Button type="button" variant="ghost" className="min-h-10 justify-start px-3 text-sm text-slate-200 hover:bg-slate-800" onClick={() => setPricingOpen(true)}>
+                <Settings2 className="h-4 w-4 text-cyan-400" /> Pricing
               </Button>
               {shown.length > 0 && (
                 <>
                   <button
                     type="button"
                     onClick={() => downloadFile('powergenie-all-leads.csv', leadsToCsvString(shown), 'text/csv;charset=utf-8;')}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-base font-semibold text-hub-ink hover:bg-hub-muted"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors"
                   >
-                    <FileSpreadsheet className="h-4 w-4" /> Export CSV
+                    <FileSpreadsheet className="h-4 w-4 text-emerald-400" /> Export CSV
                   </button>
                   <button
                     type="button"
                     onClick={() => downloadFile('powergenie-all-leads.json', leadsToJsonString(shown), 'application/json')}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-base font-semibold text-hub-ink hover:bg-hub-muted"
+                    className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors"
                   >
-                    <Download className="h-4 w-4" /> Export JSON
+                    <Download className="h-4 w-4 text-sky-400" /> Export JSON
                   </button>
                 </>
               )}
               <button
                 type="button"
                 onClick={feed.refresh}
-                className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-base font-semibold text-hub-ink hover:bg-hub-muted"
+                className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-left text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors"
               >
-                <RefreshCw className={cn('h-4 w-4', feed.loading && 'animate-spin')} /> Refresh
+                <RefreshCw className={cn('h-4 w-4 text-indigo-400', feed.loading && 'animate-spin')} /> Refresh
               </button>
             </div>
           </details>
@@ -1164,16 +1169,16 @@ export default function LeadsTab({
                       <div className="customers-card-heading">
                         <button type="button" onClick={() => toggle(lead)} aria-expanded={selected} className="min-w-0 flex-1 text-left">
                           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                            <span className={cn('text-xl font-bold leading-tight text-hub-ink', lead.cancelled && 'line-through')}>{lead.name}</span>
+                            <span className={cn('text-xl font-extrabold leading-tight text-white', lead.cancelled && 'line-through opacity-60')}>{lead.name}</span>
                             {lead.unseen && (
-                              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-400 shadow-sm animate-pulse">
-                                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> New
+                              <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/35 bg-cyan-500/15 px-2.5 py-0.5 text-xs font-bold text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.25)] animate-pulse">
+                                <span className="h-1.5 w-1.5 rounded-full bg-cyan-400" /> New
                               </span>
                             )}
                           </span>
-                          <span className="mt-1 flex items-center gap-1.5 text-sm leading-snug text-hub-soft">
+                          <span className="mt-1 flex items-center gap-1.5 text-sm leading-snug text-slate-300 font-medium">
                             <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                            <span className={!lead.address ? 'italic text-slate-500' : 'text-slate-300'}>
+                            <span className={!lead.address ? 'italic text-slate-500 font-normal' : 'text-slate-300'}>
                               {lead.address || 'No address yet'}
                             </span>
                           </span>
@@ -1182,7 +1187,7 @@ export default function LeadsTab({
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-slate-700/80 bg-slate-800/60 text-slate-300 hover:bg-slate-700 hover:text-white transition-all shadow-sm"
+                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-slate-700/80 bg-slate-800/60 text-slate-200 hover:bg-slate-700 hover:text-white hover:border-slate-500 transition-all shadow-sm active:scale-[0.98]"
                             onClick={(e) => {
                               e.stopPropagation();
                               setFormError(null);
@@ -1195,7 +1200,7 @@ export default function LeadsTab({
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 hover:border-sky-500/50 transition-all shadow-sm"
+                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-sky-500/30 bg-sky-500/10 text-sky-200 hover:bg-sky-500/20 hover:border-sky-400/60 transition-all shadow-sm active:scale-[0.98]"
                             onClick={(e) => {
                               e.stopPropagation();
                               setRoofDesigner({ open: true, lead });
@@ -1207,7 +1212,7 @@ export default function LeadsTab({
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 hover:border-amber-500/50 transition-all shadow-sm"
+                            className="min-h-[38px] px-3 text-xs font-semibold rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 hover:bg-amber-500/20 hover:border-amber-400/60 transition-all shadow-sm active:scale-[0.98]"
                             onClick={(e) => {
                               e.stopPropagation();
                               setProposalCreator({ open: true, lead });
@@ -1219,7 +1224,7 @@ export default function LeadsTab({
                           <Button
                             type="button"
                             variant="ghost"
-                            className="min-h-[38px] px-2.5 text-xs font-semibold rounded-xl border border-rose-500/25 bg-rose-500/5 text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/15 transition-all shadow-sm"
+                            className="min-h-[38px] px-2.5 text-xs font-semibold rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 hover:border-rose-500/50 hover:bg-rose-500/20 transition-all shadow-sm active:scale-[0.98]"
                             onClick={(e) => {
                               e.stopPropagation();
                               setDeleteError(null);
@@ -1230,7 +1235,7 @@ export default function LeadsTab({
                             <Trash2 className="h-3.5 w-3.5" /> Delete
                           </Button>
                           {lead.source === 'customer' && (
-                            <ConferenceRoomButton className="min-h-[38px] px-3 text-xs font-bold w-full shrink-0 sm:w-auto shadow-md" onClick={() => setConferenceLead(lead)} />
+                            <ConferenceRoomButton className="min-h-[38px] px-3.5 text-xs font-bold w-full shrink-0 sm:w-auto shadow-md" onClick={() => setConferenceLead(lead)} />
                           )}
                         </div>
                       </div>

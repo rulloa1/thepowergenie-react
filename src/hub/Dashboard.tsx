@@ -26,9 +26,16 @@ export interface Profile {
 
 const DEMO_PROFILE: Profile = {
   id: 'demo-horace-7721',
-  email: 'horace.lawrence@sunrun.com',
+  email: 'powergeniesunrun@gmail.com',
   full_name: 'Horace Lawrence',
   role: 'owner',
+};
+
+const DEMO_ADMIN_PROFILE: Profile = {
+  id: 'demo-rory-1001',
+  email: 'roryulloa@gmail.com',
+  full_name: 'Rory Ulloa',
+  role: 'admin',
 };
 
 type Tab = HubTab;
@@ -161,7 +168,10 @@ export default function Dashboard() {
 
   if (supabase && !ready) return <FullPageSpinner />;
   if (isDemo && !session) {
-    return <HubApp profile={DEMO_PROFILE} isDemo onExitDemo={closeSample} />;
+    const demoProfile = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('role') === 'admin'
+      ? DEMO_ADMIN_PROFILE
+      : DEMO_PROFILE;
+    return <HubApp profile={demoProfile} isDemo onExitDemo={closeSample} />;
   }
   if (!supabase) return <NotConfigured what="The Dashboard" onExploreDemo={openSample} />;
   if (!ready) return <FullPageSpinner />;
@@ -474,38 +484,44 @@ function HubApp({
           </p>
         </div>
       )}
-      <header className="sticky top-0 z-30 border-b border-[color-mix(in_srgb,var(--sw-ink)_8%,transparent)] bg-[color-mix(in_srgb,var(--sw-bg)_82%,transparent)] shadow-[inset_0_-3px_0_var(--pg-orange)] backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-slate-700/60 bg-slate-950/75 shadow-lg shadow-black/20 backdrop-blur-xl">
         <div className="dashboard-topbar mx-auto flex items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <a href="/" className={cn('rounded-xl', focus)} title="The Power Genie home">
               <BrandMark className="h-9 shadow-[0_4px_12px_rgba(7,27,39,0.18)]" />
             </a>
-            <span className="hidden text-base font-bold text-[var(--sw-ink)] sm:inline">Dashboard</span>
+            <span className="hidden text-base font-bold text-slate-100 sm:inline">Dashboard</span>
           </div>
           <div className="dashboard-account flex min-w-0 items-center gap-2.5">
             {!isDemo && (
-              <Button type="button" className="dashboard-book" aria-label="Add appointment" title="Add appointment" onClick={() => {
-                go('schedule');
-                setAddingAppointment(true);
-                document.getElementById('a-date')?.focus();
-              }}>
+              <Button
+                type="button"
+                className="dashboard-book min-h-11 px-4 text-xs sm:text-sm font-bold bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white shadow-md shadow-blue-500/20 border border-cyan-400/30 rounded-xl transition-all active:scale-[0.98]"
+                aria-label="Add appointment"
+                title="Add appointment"
+                onClick={() => {
+                  go('schedule');
+                  setAddingAppointment(true);
+                  document.getElementById('a-date')?.focus();
+                }}
+              >
                 <CalendarPlus className="h-4 w-4" aria-hidden="true" /><span>Add appointment</span>
               </Button>
             )}
-            <div className="dashboard-profile flex min-w-0 items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0B2233] text-[0.78rem] font-bold text-white" aria-hidden="true">
+            <div className="dashboard-profile flex min-w-0 items-center gap-2.5 rounded-full border border-slate-700/60 bg-slate-900/60 px-2.5 py-1 backdrop-blur-md">
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-[0.78rem] font-black text-white shadow-sm ring-1 ring-white/20" aria-hidden="true">
                 {(profile.full_name || profile.email).slice(0, 2).toUpperCase()}
               </div>
-              <span className="hidden text-left text-[0.82rem] leading-tight sm:block">
-                <span className="block max-w-48 truncate font-bold text-[var(--sw-ink)]">{profile.full_name || profile.email}</span>
-                <span className="text-[0.72rem] font-semibold text-[var(--sw-ink-soft)]">{roleLabel(profile.role)}</span>
+              <span className="hidden text-left text-[0.82rem] leading-tight sm:block pr-1">
+                <span className="block max-w-48 truncate font-bold text-slate-100">{profile.full_name || profile.email}</span>
+                <span className="text-[0.72rem] font-semibold text-cyan-400">{roleLabel(profile.role)}</span>
               </span>
             </div>
             {isDemo ? (
               <button
                 type="button"
                 onClick={onExitDemo}
-                className={cn('min-h-11 cursor-pointer rounded-full border border-[color-mix(in_srgb,var(--sw-ink)_15%,transparent)] bg-white px-3 text-[0.78rem] font-bold text-[var(--sw-ink)] hover:border-[var(--sw-ink)]', focus)}
+                className={cn('min-h-11 cursor-pointer rounded-full border border-slate-700/60 bg-slate-900/60 px-3.5 text-[0.78rem] font-bold text-slate-200 hover:border-slate-500 hover:bg-slate-800 hover:text-white transition-all', focus)}
               >
                 Exit sample
               </button>
@@ -513,7 +529,7 @@ function HubApp({
               <button
                 type="button"
                 onClick={() => { void supabase!.auth.signOut(); }}
-                className={cn('flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--sw-ink)_15%,transparent)] bg-white text-[var(--sw-ink-soft)] hover:border-[var(--sw-ink)] hover:text-[var(--sw-ink)]', focus)}
+                className={cn('flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-slate-700/60 bg-slate-900/60 text-slate-300 hover:border-slate-500 hover:bg-slate-800 hover:text-white transition-all', focus)}
                 aria-label="Sign out"
                 title="Sign out of Dashboard"
               >
@@ -534,11 +550,11 @@ function HubApp({
                 aria-controls="dashboard-content"
                 aria-label={`${label}${id === 'leads' && leads.unseen > 0 ? `, ${leads.unseen} new leads` : ''}`}
                 className={cn(
-                  'inline-flex min-h-12 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-base font-bold transition sm:px-4',
+                  'inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-sm sm:text-base font-bold transition-all sm:px-4',
                   focus,
                   active
-                    ? 'bg-[var(--sw-ink)] text-white'
-                    : 'text-[var(--sw-ink-soft)] hover:bg-white/80 hover:text-[var(--sw-ink)]',
+                    ? 'bg-gradient-to-r from-blue-600 to-cyan-600 text-white shadow-md shadow-cyan-500/25 border border-cyan-400/30'
+                    : 'text-slate-300 hover:bg-slate-800/60 hover:text-white',
                 )}
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
