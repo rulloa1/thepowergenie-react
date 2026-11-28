@@ -62,7 +62,8 @@ const config: Config = {
     },
     {
       id: 'battery',
-      label: 'Powerwall',
+      label: 'Daytime charging',
+      energyFlow: 'charging',
       still: 'assets-v2/stills/03-battery.webp',
       stillMobile: 'assets-v2/stills/03-battery-m.webp',
       clip: 'assets-v2/vid/encoded/03-battery-loop.mp4',
@@ -70,14 +71,14 @@ const config: Config = {
       scroll: 2.4,
       linger: 0.4,
       accent: '#10B981',
-      eyebrow: 'Tesla Powerwall Battery',
-      title: 'Store Sunlight for When You Need It',
-      body: 'Your Tesla Powerwall captures excess solar energy during the day and stores it for nighttime use, blackouts, or peak rate hours — giving you true energy independence.',
-      tags: ['13.5 kWh Capacity', 'Blackout Protection', 'Peak Rate Savings']
+      eyebrow: 'Daylight',
+      title: 'Solar energy charges the battery',
+      body: 'When your panels make more electricity than your home needs, the extra energy can charge your Tesla Powerwall for later.'
     },
     {
       id: 'home',
-      label: 'Home',
+      label: 'After dark',
+      energyFlow: 'discharging',
       still: 'assets-v2/stills/04-home.webp',
       stillMobile: 'assets-v2/stills/04-home-m.webp',
       clip: 'assets-v2/vid/encoded/04-home-loop.mp4',
@@ -85,10 +86,9 @@ const config: Config = {
       scroll: 2.4,
       linger: 0.4,
       accent: '#FFF8F0',
-      eyebrow: 'Nighttime Power & EV Charging',
-      title: 'From Powerwall to Home & EV',
-      body: 'After sunset, your Tesla Powerwalls send the energy they stored during the day back into your home, keeping the lights on, the A/C running, and your EV charging through a Level 2 wall connector.',
-      tags: ['Nighttime Discharge', 'Level 2 EV Charging', 'Whole-Home Backup']
+      eyebrow: 'After sunset',
+      title: 'Stored energy powers your home',
+      body: 'After dark, the Powerwall can send stored electricity to your home. How long it lasts depends on the available charge and how much power you’re using.'
     },
     {
       id: 'community',

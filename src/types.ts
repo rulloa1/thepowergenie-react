@@ -11,6 +11,7 @@ export interface Section {
   eyebrow?: string;
   title?: string;
   body?: string;
+  energyFlow?: 'charging' | 'discharging';
   tags?: string[];
   cta?: {
     primary?: { label: string; href: string };
