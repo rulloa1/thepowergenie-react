@@ -45,7 +45,7 @@ export default function ConferenceLobby({ children, statusError, leaving, onLeav
       </header>
       <div className="pg-lobby-layout">
         <section className="pg-lobby-stage" aria-label="Conference waiting room artwork">
-          <img src={media + '/orbital-lounge.webp'} alt="" />
+          <img src={media + '/solar-studio.webp'} alt="" />
           <span className="pg-lobby-badge"><i aria-hidden="true" /> Guest lobby</span>
           <h1 className="pg-lobby-name">Waiting for host</h1>
         </section>
