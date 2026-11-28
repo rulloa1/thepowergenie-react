@@ -269,6 +269,11 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
   });
   const autoAttempted = useRef(false);
 
+  // Allow re-attempting auto-connect after the mic is restored or auto-connect is toggled.
+  useEffect(() => {
+    if (previousInput === null) autoAttempted.current = false;
+  }, [previousInput]);
+
   const setInput = async (id: string | undefined, enabled: boolean, voice: boolean) => {
     const options = {
       echoCancellation: !voice,
@@ -332,7 +337,7 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
     if (!autoConnect || autoAttempted.current || !initialMicReady || connection !== ConnectionState.Connected || busy || previousInput) return;
     autoAttempted.current = true;
     void connect(true);
-  });
+  }, [autoConnect, connection, initialMicReady, busy]);
 
   const restore = async () => {
     if (!previousInput) return;
