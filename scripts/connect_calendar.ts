@@ -1,6 +1,6 @@
 /**
  * Script to inspect, connect, and automate Google Calendar integration for dashboard members,
- * especially Horace Lawrence (horace.lawrence@sunrun.com / powergeniesunrun@gmail.com).
+ * especially Horace Lawrence (powergeniesunrun@gmail.com).
  *
  * Usage:
  *   npx tsx scripts/connect_calendar.ts                 # Show current status and OAuth links
@@ -153,7 +153,7 @@ async function main() {
 
   // Horace Lawrence auto-connect logic
   const horaceProfiles = profiles.filter((p: any) =>
-    p.email.includes('horace.lawrence') || p.email.includes('powergeniesunrun')
+    p.email.includes('powergeniesunrun')
   );
 
   if (horaceProfiles.length === 0) {

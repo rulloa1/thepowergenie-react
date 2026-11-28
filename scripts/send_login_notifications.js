@@ -111,7 +111,6 @@ async function main() {
   console.log('====================================================');
 
   const targets = [
-    { email: 'horace.lawrence@sunrun.com', name: 'Horace Lawrence', role: 'owner' },
     { email: 'powergeniesunrun@gmail.com', name: 'Horace Lawrence', role: 'owner' },
     { email: 'michaelechandler67@gmail.com', name: 'Michael Chandler', role: 'admin' },
   ];
