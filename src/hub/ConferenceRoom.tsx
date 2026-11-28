@@ -240,6 +240,7 @@ function StartRoomDevices({ camera, onProblem, onMicReady }: {
     started.current = true;
     void room.localParticipant.setMicrophoneEnabled(true).then(() => onMicReady(true)).catch((error: Error) => {
       onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'audioinput'));
+      onMicReady(false);
     });
     if (camera) void room.localParticipant.setCameraEnabled(true).catch((error: Error) => onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'videoinput')));
   }, [room, connection, camera, onProblem, onMicReady]);
