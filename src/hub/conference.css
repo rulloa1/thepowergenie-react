@@ -103,9 +103,6 @@
 .pg-audio-settings { position: absolute; right: 12px; top: 60px; z-index: 20; font-size: 12px; }
 .pg-audio-settings summary { cursor: pointer; padding: 10px 14px; border: 1px solid #34557a; border-radius: 10px; background: #0d192eee; }
 .pg-audio-settings > div { padding: 16px; width: min(300px, 80vw); max-height: max(120px, calc(100dvh - 240px)); overflow-y: auto; background: #10213b; border: 1px solid #34557a; border-radius: 12px; }
-.pg-cocina-help { border-top: 1px solid #34557a; margin-top: 12px; padding-top: 12px; }
-.pg-cocina-help summary { padding: 8px; font-weight: 600; }
-.pg-cocina-help p { line-height: 1.6; }
 .pg-audio-settings label { display: block; margin-bottom: 14px; }
 .pg-audio-settings ul { max-height: 150px; overflow-y: auto; }
 .pg-signing-link { display: block; padding: 16px; color: #85d4ff; font-weight: 600; }

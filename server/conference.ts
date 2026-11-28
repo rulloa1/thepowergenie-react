@@ -1,6 +1,8 @@
+import { generateText } from 'ai'
 import { randomBytes } from 'node:crypto'
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk'
 import { assertSameOrigin, clientIp, HttpError, isRecord, json, readWebJson } from './http.js'
+import { assistantModel } from './prompt.js'
 import { requireHubMember } from './hub-member.js'
 import { enforceRateLimit } from './rate-limit.js'
 import { inList, insertReturning, patchRows, selectOne, selectRows } from './workflow/db.js'
@@ -150,7 +152,7 @@ async function proposalUrl(customerId: string, origin: string): Promise<string |
   try {
     const rows = await selectRows<ProposalRow>(
       'hub_proposals',
-      { lead_id: `eq.${customerId}`, status: 'in.(approved,sent,draft)' },
+      { lead_id: `eq.${customerId}`, status: 'in.(approved,sent)' },
       { select: 'public_token', order: 'updated_at.desc', limit: 1 },
     )
     const token = rows[0]?.public_token
@@ -360,6 +362,48 @@ export async function handleConference(request: Request, url: URL): Promise<Resp
   }
 
   const member = await requireHubMember(request)
+
+  if (action === 'guidance' && request.method === 'POST') {
+    assertSameOrigin(request)
+    enforceRateLimit(`conference-guidance:${member.id}`, 20, TEN_MINUTES)
+    const body = await readWebJson(request, 4_000)
+    if (!isRecord(body) || typeof body.customerId !== 'string' || (body.topic !== 'next' && body.topic !== 'wrap')) {
+      throw new HttpError(400, 'Choose which kind of guidance you need.')
+    }
+    const question = body.topic === 'next'
+      ? 'Give a general checklist for finding the next action in a solar consultation.'
+      : 'Give a general checklist to verify before ending a solar consultation.'
+    const customer = await customerOrThrow(body.customerId)
+    const [tasks, proposals] = await Promise.all([
+      selectRows<{ title: string; due_at: string | null }>(
+        'hub_tasks',
+        { lead_id: `eq.${customer.id}`, done_at: 'is.null', cancelled_at: 'is.null' },
+        { select: 'title,due_at', order: 'due_at.asc.nullslast', limit: 8 },
+      ),
+      selectRows<{ status: string }>(
+        'hub_proposals', { lead_id: `eq.${customer.id}`, status: 'neq.superseded' },
+        { select: 'status', order: 'updated_at.desc', limit: 1 },
+      ),
+    ])
+    const proposalStatus = proposals[0]?.status ?? null
+    const fallback = body.topic === 'next'
+      ? 'Review the first open task, confirm who owns it, and agree on a due date with the team.'
+      : 'Confirm what the customer agreed to, who owns the follow-up, and when it is due.'
+    try {
+      const result = await generateText({
+        model: assistantModel(),
+        instructions: 'Write a short, general checklist for Power Genie staff running a solar consultation. Give up to three steps in plain text. Do not assert customer-specific facts, quote prices, or claim actions were taken.',
+        // Only a fixed, general prompt goes to the model. Customer records stay in the hub.
+        prompt: question,
+        maxOutputTokens: 250,
+        abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
+      })
+      if (result.text.trim()) return json({ text: result.text.trim(), fallback: false, tasks, proposalStatus })
+    } catch {
+      // Keep the current task list available if the model is unavailable.
+    }
+    return json({ text: fallback, fallback: true, tasks, proposalStatus })
+  }
 
   if (action === 'brief' && request.method === 'GET') {
     const customer = await customerOrThrow(url.searchParams.get('customerId') || '')
