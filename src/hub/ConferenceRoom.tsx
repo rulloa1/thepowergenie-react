@@ -342,10 +342,16 @@ function ProposalPresentationStage({
             onLoad={(event) => {
               const iframe = event.currentTarget;
               try {
-                // Same-origin check: accessing contentWindow.document throws for cross-origin
-                const doc = iframe.contentDocument || iframe.contentWindow.document;
-                if (doc && doc.contentType !== 'text/html') {
-                  setPreviewFailed(true);
+                // Cross-origin proposal URLs cannot be inspected. Only apply the
+                // content-type heuristic to same-origin documents so a successful
+                // cross-origin load is not wrongly marked as failed.
+                const sameOrigin =
+                  iframe.contentWindow.location.origin === window.location.origin;
+                if (sameOrigin) {
+                  const doc = iframe.contentDocument || iframe.contentWindow.document;
+                  if (doc && doc.contentType !== 'text/html') {
+                    setPreviewFailed(true);
+                  }
                 }
               } catch {
                 // Cross-origin: cannot inspect content, assume preview is usable
