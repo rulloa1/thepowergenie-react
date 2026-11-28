@@ -152,7 +152,10 @@ export function ConferenceCall({
               <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} />
               <div className="pg-call-status">
                 <RoomPresence />
-                <RoomAudioSettings onProblem={setDeviceNote} showVoiceSetup={adminVoice} />
+                <div className="pg-call-audio">
+                  {adminVoice && <CocinaVoiceControl />}
+                  <RoomAudioSettings onProblem={setDeviceNote} />
+                </div>
               </div>
               {presentMode === 'proposal' && join.proposalUrl && (
                 <ProposalPresentationStage
@@ -237,12 +240,31 @@ function RoomPresence() {
   return <div className="pg-presence" role="status"><span className="pg-connection" data-connected={connection === ConnectionState.Connected}>{connection} · {participants.length} in room</span></div>;
 }
 
-function RoomAudioSettings({ onProblem, showVoiceSetup }: { onProblem: (message: string) => void; showVoiceSetup: boolean }) {
+function CocinaVoiceControl() {
   const room = useRoomContext();
   const connection = useConnectionState();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const connectCocina = async () => {
+  const [previousInput, setPreviousInput] = useState<{ id: string; enabled: boolean } | null>(null);
+
+  const setInput = async (id: string, enabled: boolean, voice: boolean) => {
+    const options = {
+      deviceId: { exact: id },
+      echoCancellation: !voice,
+      noiseSuppression: !voice,
+      autoGainControl: !voice,
+    };
+    if (!enabled) await room.localParticipant.setMicrophoneEnabled(false);
+    if (!(await room.switchActiveDevice('audioinput', id, true))) {
+      throw new Error('The microphone could not switch. Check that the device is still connected.');
+    }
+    const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
+    if (track instanceof LocalAudioTrack) await track.restartTrack(options);
+    if (enabled) await room.localParticipant.setMicrophoneEnabled(true, options);
+  };
+
+  const connect = async () => {
+    let restore: typeof previousInput = null;
     setBusy(true);
     setStatus(null);
     try {
@@ -253,38 +275,79 @@ function RoomAudioSettings({ onProblem, showVoiceSetup }: { onProblem: (message:
         devices = await navigator.mediaDevices.enumerateDevices();
       }
       const cable = devices.find((device) => device.kind === 'audioinput' && /^CABLE Output(?:\s|$)/i.test(device.label));
-      if (!cable) throw new Error('CABLE Output is unavailable. Start Cocina Voice and enable VB-CABLE in Windows Sound.');
-      const options = { deviceId: { exact: cable.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-      await room.switchActiveDevice('audioinput', cable.deviceId);
-      const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
-      if (track instanceof LocalAudioTrack) await track.restartTrack(options);
-      await room.localParticipant.setMicrophoneEnabled(true, options);
-      setStatus('CABLE Output selected. This room is ready to receive Cocina Voice audio.');
+      if (!cable) throw new Error('CABLE Output is unavailable. Enable VB-CABLE in Windows Sound.');
+      restore = {
+        id: room.getActiveDevice('audioinput') || 'default',
+        enabled: room.localParticipant.isMicrophoneEnabled,
+      };
+      setPreviousInput(restore);
+      await setInput(cable.deviceId, true, true);
+      setStatus('CABLE Output is selected. Play a test phrase in Cocina Voice and confirm someone in the room can hear it.');
     } catch (error) {
+      if (restore) {
+        try {
+          await setInput(restore.id, restore.enabled, false);
+          setPreviousInput(null);
+        } catch {
+          setStatus('Cocina Voice could not connect. Use Restore previous microphone or choose a device under Audio devices.');
+          return;
+        }
+      }
       const failure = MediaDeviceFailure.getFailure(error);
-      const message = failure && failure !== MediaDeviceFailure.Other ? deviceFailureCopy(failure, 'audioinput') : error instanceof Error ? error.message : 'Could not connect Cocina Voice.';
-      setStatus(message);
-      onProblem(message);
-    } finally { setBusy(false); }
+      setStatus(failure && failure !== MediaDeviceFailure.Other
+        ? deviceFailureCopy(failure, 'audioinput')
+        : error instanceof Error ? error.message : 'Could not connect Cocina Voice.');
+    } finally {
+      setBusy(false);
+    }
   };
+
+  const restore = async () => {
+    if (!previousInput) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      await setInput(previousInput.id, previousInput.enabled, false);
+      setPreviousInput(null);
+      setStatus('Previous microphone restored.');
+    } catch {
+      setStatus('Could not restore the previous microphone. Choose an available microphone under Audio devices.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <details className="pg-audio-settings">
+    <details name="conference-audio" className="pg-audio-settings pg-cocina-control">
+      <summary>Cocina Voice</summary>
+      <div>
+        <strong>Emilia Cruz</strong>
+        <p>Open the Cocina Voice desktop app and select <strong>CABLE Input</strong> as its output. Use headphones for the meeting.</p>
+        <button
+          type="button"
+          className="lk-button"
+          disabled={busy || connection !== ConnectionState.Connected}
+          onClick={() => void (previousInput ? restore() : connect())}
+        >
+          {busy ? 'Switching audio…' : previousInput ? 'Restore previous microphone' : 'Send Cocina Voice to the room'}
+        </button>
+        <p>This switches your room microphone. To use automated replies, select <strong>Answer conference questions</strong> in Cocina Voice and share this meeting tab with tab audio.</p>
+        {connection !== ConnectionState.Connected && <p>Join the call to switch audio.</p>}
+        {status && <p role="status">{status}</p>}
+      </div>
+    </details>
+  );
+}
+
+function RoomAudioSettings({ onProblem }: { onProblem: (message: string) => void }) {
+  return (
+    <details name="conference-audio" className="pg-audio-settings">
       <summary>Audio devices</summary>
       <div>
         <span>Microphone</span>
         <MediaDeviceSelect kind="audioinput" aria-label="Microphone devices" onDeviceSelectError={(error) => onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'audioinput'))} />
         <span>Speaker</span>
         <MediaDeviceSelect kind="audiooutput" aria-label="Speaker devices" onDeviceSelectError={(error) => onProblem(`Speaker could not switch: ${error.message}`)} />
-        {showVoiceSetup && (
-          <details className="pg-cocina-help">
-            <summary>Cocina Voice · Emilia Cruz</summary>
-            <p>In Cocina Voice, choose CABLE Input as the sound output. Use headphones for this room’s speakers.</p>
-            <button type="button" className="lk-button" disabled={busy || connection !== 'connected'} onClick={() => void connectCocina()}>{busy ? 'Connecting…' : 'Use Cocina Voice'}</button>
-            {connection !== 'connected' && <p>Connect to the room before selecting Cocina Voice.</p>}
-            <p>For a separate voice participant, join the invite as Emilia Cruz with the camera off. In Cocina Voice, select Answer conference questions and share this meeting tab with tab audio.</p>
-            {status && <p role="status">{status}</p>}
-          </details>
-        )}
         <p>Speaker selection depends on your browser. Otherwise use your system sound settings.</p>
       </div>
     </details>
