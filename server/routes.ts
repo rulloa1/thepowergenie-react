@@ -267,7 +267,6 @@ export async function handleApi(request: Request): Promise<Response> {
   try {
     const pathname = assistantRoute(url)
     if (pathname === '/api/hub-access' && request.method === 'POST') {
-      guard(request, 'hub-access', 10, TEN_MINUTES)
       return await handleHubAccess(request)
     }
     if (pathname === '/api/video-studio') return await handleVideoStudio(request)
