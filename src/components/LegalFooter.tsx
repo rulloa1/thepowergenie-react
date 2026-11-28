@@ -20,6 +20,13 @@ export default function LegalFooter({ homeChrome = false }: { homeChrome?: boole
     <footer
       className={`relative z-[46] border-t border-[#E3E8EF] bg-[#F6F7FB] px-4 text-center text-[13px] leading-relaxed text-[#4A5568] ${homeChrome ? 'pt-5 pb-28 sm:py-5' : 'py-4'}`}
     >
+      {homeChrome && (
+        <p className="mx-auto mb-2 max-w-3xl">
+          <span className="font-semibold text-[#1A1A2E]">The Power Genie × Sunrun</span>
+          <span aria-hidden="true"> · </span>
+          <span>A product of <a className={linkClass} href="https://theroyeffect.com/">The Roy Effect</a></span>
+        </p>
+      )}
       <nav aria-label="Explore our programs" className="mx-auto mb-2 flex max-w-3xl flex-wrap items-center justify-center gap-x-2 gap-y-1">
         <span>Explore our programs:</span>
         {LAUNCH_PAGES.map((page, i) => (
