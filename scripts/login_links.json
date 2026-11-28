@@ -1,0 +1,26 @@
+[
+  {
+    "email": "horace.lawrence@sunrun.com",
+    "name": "Horace Lawrence",
+    "role": "owner",
+    "actionLink": "https://ogwiopxnjpwwzleqwobq.supabase.co/auth/v1/verify?token=42027056d65881596e9f2b38298fbb16c994bc82febc57d99e7fbc21&type=magiclink&redirect_to=https://hearth-portal-two.vercel.app",
+    "otpCode": "33996473",
+    "otpEmailStatus": 429
+  },
+  {
+    "email": "powergeniesunrun@gmail.com",
+    "name": "Horace Lawrence",
+    "role": "owner",
+    "actionLink": "https://ogwiopxnjpwwzleqwobq.supabase.co/auth/v1/verify?token=07f71cb6fed9b5ea1776c77b55cd2f88e66d32d162b50429ac46319e&type=magiclink&redirect_to=https://hearth-portal-two.vercel.app",
+    "otpCode": "71699912",
+    "otpEmailStatus": 429
+  },
+  {
+    "email": "michaelechandler67@gmail.com",
+    "name": "Michael Chandler",
+    "role": "admin",
+    "actionLink": "https://ogwiopxnjpwwzleqwobq.supabase.co/auth/v1/verify?token=a0411022700dab1d1b2bb5b7d596f17a30e53de51ffa5c96ed8c5df5&type=magiclink&redirect_to=https://hearth-portal-two.vercel.app",
+    "otpCode": "36473772",
+    "otpEmailStatus": 429
+  }
+]

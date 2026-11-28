@@ -86,6 +86,18 @@ async function run() {
       console.log('OTP sent successfully via Supabase Auth email service!');
     }
 
+    const credsRes = await fetch(`${url}/rest/v1/hub_google_credentials?select=*`, {
+      headers: {
+        apikey: key,
+        authorization: `Bearer ${key}`,
+        'user-agent': 'PowerGenieWebsite/1.0',
+      },
+    });
+    console.log('Credentials Status:', credsRes.status);
+    if (credsRes.ok) {
+      console.log('Legacy Hub Google Credentials:', await credsRes.json());
+    }
+
     const allowRes = await fetch(`${url}/rest/v1/hub_allowlist?select=*`, {
       headers: {
         apikey: key,
