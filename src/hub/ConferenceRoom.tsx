@@ -10,13 +10,13 @@ import {
   useConnectionState,
   useRoomContext,
 } from '@livekit/components-react';
-import { ConnectionState, MediaDeviceFailure, Track, LocalAudioTrack } from 'livekit-client';
+import { ConnectionState, DisconnectReason, MediaDeviceFailure, Track, LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import '@livekit/components-styles/prefabs';
 import './conference.css';
 import CallWrapUp from './CallWrapUp';
 import { BackgroundProcessor, supportsBackgroundProcessors } from '@livekit/track-processors';
-import { Copy, FileText, Phone, SlidersHorizontal, Video, X } from 'lucide-react';
+import { Copy, FileText, Video, X } from 'lucide-react';
 import { lockPageScroll } from '../lib/scrollLock';
 import type { Profile } from './Dashboard';
 import { conferenceApi, ConferenceError, type JoinInfo, type WaitingGuest } from './conferenceApi';
@@ -90,43 +90,40 @@ export function ConferenceCall({
     }
   };
 
+  const togglePresentation = () => {
+    setSide('call');
+    setPresentMode((mode) => mode === 'proposal' ? 'off' : 'proposal');
+  };
+
   return (
     <div className="pg-conference hub-canvas fixed inset-0 z-[85] flex h-dvh min-h-0 flex-col overflow-hidden font-[family:var(--sw-font-body)] text-hub-ink">
-      <header className="pg-conference-header flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
+      <header className="pg-conference-header flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <BrandMark className="h-8 shrink-0" />
           <span className="pg-sunrun">sunrun</span>
           <div className="min-w-0">
             <p className="m-0 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-hub-accent-ink">Conference room</p>
-            <h2 className="m-0 truncate text-base font-bold">{join.customerName}</h2>
+            <h2 className="m-0 truncate text-lg font-semibold sm:text-xl">{join.customerName}</h2>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isHost && join.proposalUrl && (
-            <Button
-              type="button"
-              variant={presentMode === 'proposal' ? 'primary' : 'ghost'}
-              className="min-h-11 px-3 text-[0.84rem]"
-              onClick={() => setPresentMode((cur) => (cur === 'proposal' ? 'off' : 'proposal'))}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>{presentMode === 'proposal' ? 'Exit presentation' : 'Present proposal'}</span>
-            </Button>
-          )}
-          {isHost && (
-            <Button type="button" variant="ghost" className="min-h-11 px-3 text-[0.84rem]" onClick={() => void copy()}>
-              <Copy className="h-4 w-4" aria-hidden="true" /> <span aria-live="polite">{copied ? 'Link copied' : 'Copy client link'}</span>
-            </Button>
-          )}
-          <Button type="button" variant="danger" className="min-h-11 px-3" onClick={onLeave}>
-            <Phone className="h-4 w-4" aria-hidden="true" /> Leave
+        {isHost && (
+          <Button type="button" variant="ghost" className="min-h-11 px-3 text-[0.84rem]" onClick={() => void copy()}>
+            <Copy className="h-4 w-4" aria-hidden="true" /> <span aria-live="polite">{copied ? 'Link copied' : 'Copy client link'}</span>
           </Button>
-        </div>
+        )}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <nav className="pg-conference-nav mx-2 mt-2 flex lg:hidden" aria-label="Room sections">
+        <SideTab current={side} id="call" onSelect={setSide}>Call</SideTab>
+        <SideTab current={side} id="proposal" onSelect={setSide}>Proposal</SideTab>
+        {isHost && <SideTab current={side} id="chat" onSelect={setSide}>Team chat</SideTab>}
+      </nav>
+      <div className="pg-room-content flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={`pg-call relative min-h-0 min-w-0 flex-1 flex-col ${side !== 'call' ? 'hidden lg:flex' : 'flex'}`} data-lk-theme="default">
           {connectionNote && (
-            <p className="m-0 shrink-0 bg-hub-warn px-3 py-2 text-[0.86rem] text-hub-warn-ink" role="status">{connectionNote}</p>
+            <div className="pg-device-notice">
+              <p role="status">{connectionNote}</p>
+              <button type="button" onClick={onLeave}>Exit room</button>
+            </div>
           )}
           {deviceNote && <div className="pg-device-notice" role="status"><p>{deviceNote}</p><button type="button" aria-label="Dismiss device message" onClick={() => setDeviceNote(null)}><X size={18} /></button></div>}
           <div className="relative min-h-0 min-w-0 flex-1">
@@ -143,54 +140,54 @@ export function ConferenceCall({
                 else setConnectionNote(plainConnectionNote(error.message));
               }}
               onMediaDeviceFailure={(failure, kind) => setDeviceNote(deviceFailureCopy(failure, kind))}
-              onDisconnected={() => setConnectionNote('The video connection closed. Use Leave when you are finished.')}
+              onDisconnected={(reason) => {
+                if (reason === DisconnectReason.CLIENT_INITIATED) onLeave();
+                else setConnectionNote('The video connection closed.');
+              }}
               style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
             >
               {
                 !spaceshipSupported && <p role="status">Audio is available. Use a browser with hardware acceleration for the spaceship camera.</p>
               }
               <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} />
-              <RoomPresence />
-              {presentMode === 'proposal' && join.proposalUrl ? (
+              <div className="pg-call-status">
+                <RoomPresence />
+                <RoomAudioSettings onProblem={setDeviceNote} showVoiceSetup={adminVoice} />
+              </div>
+              {presentMode === 'proposal' && join.proposalUrl && (
                 <ProposalPresentationStage
                   proposalUrl={join.proposalUrl}
                   customerName={join.customerName}
                   onExit={() => setPresentMode('off')}
                 />
-              ) : isHost ? (
-                <VideoConference />
-              ) : (
-                <GuestConference />
               )}
-              <RoomAudioSettings onProblem={setDeviceNote} showVoiceSetup={adminVoice} />
+              {isHost ? <VideoConference /> : <GuestConference />}
             </LiveKitRoom>
           </div>
         </div>
-        <aside className={`flex w-full flex-col border-hub-line lg:w-[340px] lg:shrink-0 lg:flex-none lg:border-l ${side === 'call' ? 'shrink-0' : 'min-h-0 flex-1'}`}>
+        <aside data-view={side} className={`pg-conference-sidebar flex w-full flex-col lg:w-[clamp(19rem,24vw,25rem)] lg:flex-none ${side === 'call' ? 'shrink-0' : 'min-h-0 flex-1'}`}>
           {isHost && customerId && <div className="pg-conference-queue max-h-[28dvh] shrink-0 overflow-y-auto empty:hidden"><WaitingList customerId={customerId} /></div>}
-          <div className="hidden gap-1 border-b border-hub-line p-2 lg:flex" role="tablist" aria-label="Room sections">
+          <nav className="pg-conference-nav m-2 hidden lg:flex" aria-label="Room sections">
             <SideTab current={side === 'chat' ? 'chat' : 'proposal'} id="proposal" onSelect={setSide}>Proposal</SideTab>
             {isHost && <SideTab current={side} id="chat" onSelect={setSide}>Team chat</SideTab>}
-          </div>
+          </nav>
           <div className={`min-h-0 flex-1 flex-col overflow-y-auto ${side === 'chat' ? 'hidden' : 'flex'} ${side === 'call' ? 'max-lg:hidden' : ''}`}>
             {join.proposalUrl ? (
-              <>
-                <div className="flex items-center justify-between gap-2 border-b border-hub-line p-2">
-                  <a className="pg-signing-link m-0 text-xs" href={join.proposalUrl} target="_blank" rel="noopener noreferrer">
-                    Open signing ↗
-                  </a>
+              <div className="pg-proposal-card">
+                <FileText className="h-5 w-5 text-hub-link" aria-hidden="true" />
+                <h3>Solar proposal</h3>
+                <p>{isHost ? 'Preview the proposal here. To show it to the client, open it in a new tab and use Share screen.' : 'Open your solar proposal in a new tab to review the details.'}</p>
+                <div className="pg-proposal-actions">
                   {isHost && (
-                    <button
-                      type="button"
-                      onClick={() => setPresentMode((m) => (m === 'proposal' ? 'off' : 'proposal'))}
-                      className="rounded-lg bg-hub-primary px-2.5 py-1 text-xs font-semibold text-hub-on-primary hover:opacity-90"
-                    >
-                      {presentMode === 'proposal' ? 'Stop stage' : 'Project to stage'}
-                    </button>
+                    <Button type="button" variant="primary" onClick={togglePresentation}>
+                      {presentMode === 'proposal' ? 'Back to call' : 'Preview on stage'}
+                    </Button>
                   )}
+                  <a className="pg-proposal-link" href={join.proposalUrl} target="_blank" rel="noopener noreferrer">
+                    Open proposal <span aria-hidden="true">↗</span>
+                  </a>
                 </div>
-                <iframe title={`Proposal for ${join.customerName}`} src={join.proposalUrl} className="min-h-0 w-full flex-1 border-0 bg-white" />
-              </>
+              </div>
             ) : (
               <div className="m-3 rounded-xl border border-hub-line bg-hub-surface p-4">
                 <FileText className="mb-3 h-5 w-5 text-hub-link" aria-hidden="true" />
@@ -237,7 +234,7 @@ function StartRoomDevices({ camera, onProblem }: { camera: boolean; onProblem: (
 function RoomPresence() {
   const participants = useParticipants();
   const connection = useConnectionState();
-  return <div className="pg-presence" role="status"><span className="pg-connection">{connection} · {participants.length} in room</span></div>;
+  return <div className="pg-presence" role="status"><span className="pg-connection" data-connected={connection === ConnectionState.Connected}>{connection} · {participants.length} in room</span></div>;
 }
 
 function RoomAudioSettings({ onProblem, showVoiceSetup }: { onProblem: (message: string) => void; showVoiceSetup: boolean }) {
@@ -303,46 +300,55 @@ function ProposalPresentationStage({
   customerName: string;
   onExit: () => void;
 }) {
+  const [previewFailed, setPreviewFailed] = useState(false);
   return (
-    <>
-      <section className="pg-presentation-stage" aria-label="Proposal presentation stage">
-        <div className="pg-presentation-header flex items-center justify-between gap-3 border-b border-[#33566b] bg-[#0c2231] px-4 py-2 text-hub-ink">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-            <strong className="text-sm font-bold text-white">Presenting Proposal</strong>
-            <span className="hidden text-xs text-[#a0c2d6] sm:inline">· {customerName}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={proposalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#33566b] bg-[#122c3e] px-2.5 py-1 text-xs font-semibold text-[#ecfaff] hover:bg-[#183950]"
-            >
-              <span>Open in tab</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-            <button
-              type="button"
-              onClick={onExit}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#33566b] bg-[#122c3e] px-2.5 py-1 text-xs font-semibold text-[#ecfaff] hover:bg-[#183950]"
-            >
-              <X className="h-3.5 w-3.5" />
-              <span>Exit presentation</span>
-            </button>
-          </div>
+    <section className="pg-presentation-stage" aria-label="Proposal presentation stage">
+      <div className="pg-presentation-header flex items-center justify-between gap-3 border-b border-[#33566b] bg-[#0c2231] px-4 py-2 text-hub-ink">
+        <div className="flex items-center gap-2">
+          <strong className="text-sm font-bold text-white">Proposal preview</strong>
+          <span className="hidden text-xs text-[#a0c2d6] sm:inline">· {customerName}</span>
         </div>
-        <div className="relative min-h-0 flex-1 bg-white">
+        <div className="flex items-center gap-2">
+          <a
+            href={proposalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#33566b] bg-[#122c3e] px-2.5 py-1 text-xs font-semibold text-[#ecfaff] hover:bg-[#183950]"
+          >
+            <span>Open in tab</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#33566b] bg-[#122c3e] px-2.5 py-1 text-xs font-semibold text-[#ecfaff] hover:bg-[#183950]"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span>Exit presentation</span>
+          </button>
+        </div>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {previewFailed ? (
+          <div className="pg-proposal-card" role="status">
+            <h3>Proposal preview unavailable</h3>
+            <p>Use Open in tab to review the proposal separately.</p>
+          </div>
+        ) : (
           <iframe
-            title={`Sunrun Proposal Presentation for ${customerName}`}
+            title={`Solar proposal for ${customerName}`}
             src={proposalUrl}
             className="h-full w-full border-0 bg-white"
+            onLoad={(event) => {
+              if (event.currentTarget.contentDocument?.contentType !== 'text/html') {
+                setPreviewFailed(true);
+              }
+            }}
           />
-          <PresentationPip />
-        </div>
-      </section>
-      <VideoConference />
-    </>
+        )}
+        <PresentationPip />
+      </div>
+    </section>
   );
 }
 
