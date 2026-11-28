@@ -45,7 +45,7 @@ export default function ConferenceGuide({ customerId }: { customerId: string }) 
               {reply.tasks.length ? (
                 <ol className="my-2 list-decimal space-y-2 pl-5 text-sm">
                   {reply.tasks.map((task, index) => (
-                    <li key={index}>{task.title} <span className="text-hub-soft">{dueLabel(task.due_at).text}</span></li>
+                    <li key={index}>{task.title} <span className="text-hub-soft">{task.due_at ? dueLabel(task.due_at).text : ''}</span></li>
                   ))}
                 </ol>
               ) : <p>No open tasks.</p>}
