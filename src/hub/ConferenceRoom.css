@@ -84,7 +84,15 @@
 }
 .pg-connection[data-connected='true']::before { background: #5cdbac; }
 
-.pg-call-status .pg-audio-settings { position: relative; top: auto; right: auto; }
+.pg-call-audio { position: relative; display: flex; gap: .375rem; }
+.pg-call-status .pg-audio-settings { position: static; }
+.pg-call-status .pg-cocina-control > summary {
+  color: #e7f5ff;
+  background: #20364d;
+  border-color: #4a7797;
+}
+.pg-cocina-control .pg-cocina-auto { margin: .8rem 0 0; }
+.pg-cocina-control p { margin: .65rem 0; line-height: 1.5; }
 .pg-call-status .pg-audio-settings > summary { padding: .4rem .65rem; }
 .pg-call-status .pg-audio-settings > div {
   position: absolute;
