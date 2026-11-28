@@ -303,7 +303,7 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
         enabled: room.localParticipant.isMicrophoneEnabled,
       };
       setPreviousInput(restore);
-      await setInput(cable.deviceId, !automatic || restore.enabled, true);
+      await setInput(cable.deviceId, true, true);
       setStatus('CABLE Output is selected. Play a test phrase in Cocina Voice and confirm someone in the room can hear it.');
     } catch (error) {
       if (restore) {
