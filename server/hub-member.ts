@@ -9,7 +9,7 @@ export type HubMember = {
 }
 
 function bearer(request: Request): string {
-  return (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim()
+  return /^Bearer (\S+)$/i.exec(request.headers.get('authorization') || '')?.[1] || ''
 }
 
 /**
