@@ -7,7 +7,6 @@ import { useLeadFeed } from './useLeadFeed';
 import { hubNavFor } from './hubNav';
 import { hubTabFromLocation, type HubTab } from '../lib/siteRoutes';
 import { arrivalAuthType, supabase } from '../lib/supabase';
-import { powerGenieEmail } from '../../shared/hub-access';
 import { dashboardLoginEmail } from '../../shared/hub-login';
 import { BrandMark, Button, Notice, NotConfigured, Spinner, cn } from './ui';
 
@@ -66,9 +65,12 @@ function setDemoQuery(on: boolean) {
 export default function Dashboard() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
-  const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  const [access, setAccess] = useState<{
+    userId: string;
+    profile: Profile | null;
+    error?: string;
+  } | null>(null);
   const [needsPassword, setNeedsPassword] = useState(arrivalAuthType === 'invite' || arrivalAuthType === 'recovery');
-  const [profileError, setProfileError] = useState<string | null>(null);
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [isDemo, setIsDemo] = useState(() => {
     return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === 'true';
@@ -99,6 +101,7 @@ export default function Dashboard() {
     });
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
+      if (event === 'SIGNED_OUT') setAccess(null);
       setSessionError(null);
       setReady(true);
       if (event === 'PASSWORD_RECOVERY') setNeedsPassword(true);
@@ -109,46 +112,41 @@ export default function Dashboard() {
     };
   }, []);
 
+  const accessToken = session?.access_token;
+  const userId = session?.user.id;
   useEffect(() => {
-    if (!supabase || !session) {
-      setProfile(undefined);
-      setProfileError(null);
+    if (!accessToken || !userId) {
+      setAccess(null);
       return;
     }
-    let alive = true;
+    const controller = new AbortController();
     void (async () => {
-      if (powerGenieEmail(session.user.email || '')) {
-        const access = await fetch('/api/assistant?route=hub-access', {
-          method: 'POST', headers: { authorization: `Bearer ${session.access_token}` },
+      try {
+        const response = await fetch('/api/assistant?route=hub-access', {
+          method: 'POST',
+          headers: { authorization: `Bearer ${accessToken}` },
+          signal: controller.signal,
         });
-        if (!access.ok) throw new Error('Could not activate dashboard access.');
-      }
-      return await Promise.resolve(
-      supabase
-        .from('hub_profiles')
-        .select('id, email, full_name, role')
-        .eq('id', session.user.id)
-        .maybeSingle(),
-      );
-    })().then(({ data, error }) => {
-        if (!alive) return;
-        if (error) {
-          setProfile(null);
-          setProfileError("Couldn't load your access. Refresh and try again.");
+        if (response.status === 403) {
+          if (!controller.signal.aborted) setAccess({ userId, profile: null });
           return;
         }
-        setProfileError(null);
-        setProfile((data as Profile) ?? null);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setProfile(null);
-        setProfileError("Couldn't load your access. Refresh and try again.");
-      });
-    return () => {
-      alive = false;
-    };
-  }, [session]);
+        if (!response.ok) throw new Error('Could not verify dashboard access.');
+        const profile: Profile = await response.json();
+        if (profile.id !== userId) throw new Error('Dashboard access did not match the signed-in account.');
+        if (!controller.signal.aborted) setAccess({ userId, profile });
+      } catch {
+        if (!controller.signal.aborted) {
+          setAccess({
+            userId,
+            profile: null,
+            error: "Couldn't verify your access. Refresh and try again.",
+          });
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [accessToken, userId]);
 
   const openSample = () => {
     setDemoQuery(true);
@@ -178,18 +176,18 @@ export default function Dashboard() {
   if (sessionError) return <AuthProblem title="Couldn't open the hub" message={sessionError} />;
   if (!session) return <SignIn onExploreDemo={openSample} />;
   if (needsPassword) return <SetPassword onDone={() => setNeedsPassword(false)} />;
-  if (profileError) {
+  if (!access || access.userId !== userId) return <FullPageSpinner />;
+  if (access.error) {
     return (
       <AuthProblem
         title="Couldn't check access"
-        message={profileError}
+        message={access.error}
         onSignOut={() => { void supabase?.auth.signOut(); }}
       />
     );
   }
-  if (profile === undefined) return <FullPageSpinner />;
-  if (profile === null) return <NotInvited email={session.user.email ?? ''} />;
-  return <HubApp profile={profile} />;
+  if (access.profile === null) return <NotInvited email={session.user.email ?? ''} />;
+  return <HubApp key={access.profile.id} profile={access.profile} />;
 }
 
 function FullPageSpinner() {
@@ -285,25 +283,13 @@ function SignIn({ onExploreDemo }: { onExploreDemo?: () => void }) {
     setError(null);
     setResetSent(false);
     setBusy(true);
-    if (powerGenieEmail(email)) {
-      try {
-        const prepared = await fetch('/api/assistant?route=hub-access', {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: email.trim() }),
-        });
-        if (!prepared.ok) throw new Error();
-      } catch {
-        setBusy(false);
-        setError('Could not prepare your sign-in. Please try again.');
-        return;
-      }
-    }
     const { error } = await supabase!.auth.signInWithOtp({
       email,
       options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/dashboard` },
     });
     setBusy(false);
     // Same message either way, so the form never reveals who has access.
-    if (error && (powerGenieEmail(email) || !/not allowed|signups not allowed|user not found/i.test(error.message))) return setError(error.message);
+    if (error && error.code !== 'otp_disabled' && !/not allowed|user not found/i.test(error.message)) return setError(error.message);
     setLinkSent(true);
   };
 
