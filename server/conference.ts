@@ -326,6 +326,7 @@ export async function handleConference(request: Request, url: URL): Promise<Resp
       serverUrl: env.url,
       token,
       userName: guest.display_name,
+      cameraScene: 'garden-atrium',
       startWithCamera: guest.wants_camera !== false,
       customerName: customer.customer_name || 'your solar consult',
       proposalUrl: await proposalUrl(room.customer_id, originOf(url)),
@@ -504,5 +505,8 @@ export async function handleConference(request: Request, url: URL): Promise<Resp
   const env = livekitEnv()
   if (!env) notConfigured()
   const token = await mintToken(room.livekit_room, `host-${member.id}`, hostName, true)
-  return json({ ...shared, serverUrl: env.url, token, userName: hostName })
+  return json({
+    ...shared, serverUrl: env.url, token, userName: hostName,
+    cameraScene: member.role === 'owner' ? 'solar-studio' : 'mountain-lounge',
+  })
 }

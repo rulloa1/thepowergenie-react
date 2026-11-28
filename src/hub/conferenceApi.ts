@@ -45,6 +45,7 @@ export type JoinInfo = RoomInfo & {
   serverUrl: string;
   token: string;
   userName: string;
+  cameraScene?: 'solar-studio' | 'mountain-lounge' | 'garden-atrium';
   startWithCamera?: boolean;
 };
 

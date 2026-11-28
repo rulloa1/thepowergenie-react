@@ -59,7 +59,7 @@
 .pg-conference .pg-call { padding: 12px; }
 .pg-conference .lk-participant-tile { border: 1px solid #2b4c76; border-radius: 18px; overflow: hidden; background: #10233e; }
 .pg-conference .lk-participant-tile[data-lk-source='camera'] {
-  background: #020817 url('/assets/conference/spaceship-cockpit-prominent.png') center top/cover;
+  background: #0b1624;
 }
 .pg-conference .lk-participant-tile[data-lk-source='camera'] > .lk-participant-media-video {
   position: absolute;
@@ -76,7 +76,7 @@
 .pg-conference .lk-participant-tile[data-lk-source='camera'] .lk-participant-placeholder svg {
   display: none;
 }
-.pg-conference .lk-participant-tile[data-lk-source='camera'] .lk-participant-placeholder { background: #020817 url('/assets/conference/spaceship-cockpit-prominent.png') center top/cover; }
+.pg-conference .lk-participant-tile[data-lk-source='camera'] .lk-participant-placeholder { background: radial-gradient(ellipse at 50% 40%, #193347, #0b1624 72%); }
 .pg-conference .lk-participant-placeholder svg { box-sizing: border-box; min-width: 0 !important; min-height: 0 !important; flex: none; transform: none !important; }
 .pg-conference .lk-participant-placeholder svg { width: 72px !important; height: 72px !important; max-width: 72px; max-height: 72px; padding: 16px; background: #102a49bb; border: 1px solid #50bdff; border-radius: 50%; filter: drop-shadow(0 0 22px #188dff); }
 .pg-conference .lk-control-bar { flex: 0 0 auto; flex-wrap: wrap; height: auto; max-height: none; min-height: 68px; gap: 8px; padding: 12px 8px max(12px, env(safe-area-inset-bottom)); border: 1px solid #264d7d; background: linear-gradient(180deg, #142945, #0b1629); border-radius: 16px; box-shadow: 0 0 24px #147bff18; }
