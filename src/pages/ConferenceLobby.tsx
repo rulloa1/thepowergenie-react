@@ -44,10 +44,9 @@ export default function ConferenceLobby({ children, statusError, leaving, onLeav
         <button className="pg-lobby-leave" type="button" disabled={leaving} onClick={onLeave}><Phone size={16} /> {leaving ? 'Leaving…' : 'Leave'}</button>
       </header>
       <div className="pg-lobby-layout">
-        <section className="pg-lobby-stage" aria-label="Conference waiting room artwork">
-          <img src={media + '/orbital-lounge.webp'} alt="" />
-          <span className="pg-lobby-badge"><i aria-hidden="true" /> Guest lobby</span>
-          <h1 className="pg-lobby-name">Waiting for host</h1>
+        <section className="pg-lobby-stage" aria-labelledby="conference-waiting-title">
+          <img src={media + '/solar-studio.webp'} alt="" />
+          <h1 id="conference-waiting-title" className="pg-lobby-name">Waiting for host</h1>
         </section>
         <aside className="pg-lobby-panel">
           <p role="status">{statusError ?? 'Keep this page open. You’ll join automatically when your host lets you in.'}</p>
