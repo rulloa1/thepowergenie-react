@@ -502,7 +502,7 @@ function GuestConference() {
   return <>
     {!sharing && <button type="button" className="pg-view-switch" onClick={() => setGallery(value => !value)}>{gallery ? 'Show host stage' : 'Show participants'}</button>}
     {showStage && <section className="pg-host-stage" aria-label="Host stage">
-      <div className="pg-host-scene">
+      <div className="pg-host-scene" data-waiting={!host}>
         {camera && <div className="pg-projection"><VideoTrack trackRef={camera} /></div>}
         <p role="status">{host ? camera ? host.name || 'Host' : (host.name || 'Host') + ' · Camera off or connecting' : 'Waiting for host'}</p>
       </div>
