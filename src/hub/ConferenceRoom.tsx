@@ -340,7 +340,9 @@ function ProposalPresentationStage({
             src={proposalUrl}
             className="h-full w-full border-0 bg-white"
             onLoad={(event) => {
-              if (event.currentTarget.contentDocument?.contentType !== 'text/html') {
+              const iframe = event.currentTarget;
+              const doc = iframe.contentDocument;
+              if (doc && doc.contentType !== 'text/html') {
                 setPreviewFailed(true);
               }
             }}
