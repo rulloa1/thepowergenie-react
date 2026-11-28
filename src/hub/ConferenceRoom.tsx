@@ -25,7 +25,7 @@ import { BrandMark, Button, Notice, Spinner } from './ui';
 import './ConferenceRoom.css';
 
 const ChatTab = lazy(() => import('./ChatTab'));
-const COCINA_VOICE_ACCOUNT = 'roryulloa@gmail.com';
+const COCINA_VOICE_ACCOUNT = import.meta.env.VITE_COCINA_VOICE_ACCOUNT;
 
 function inviteHref(path: string): string {
   return `${window.location.origin}${path}`;
