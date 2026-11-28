@@ -10,13 +10,15 @@ import {
   useConnectionState,
   useRoomContext,
 } from '@livekit/components-react';
-import { ConnectionState, MediaDeviceFailure, Track, LocalAudioTrack } from 'livekit-client';
+import { ConnectionState, DisconnectReason, MediaDeviceFailure, Track, LocalAudioTrack } from 'livekit-client';
 import '@livekit/components-styles';
 import '@livekit/components-styles/prefabs';
 import './conference.css';
 import CallWrapUp from './CallWrapUp';
+import ConferenceChatAlert from './ConferenceChatAlert';
+import ConferenceGuide from './ConferenceGuide';
 import { BackgroundProcessor, supportsBackgroundProcessors } from '@livekit/track-processors';
-import { Copy, FileText, Phone, SlidersHorizontal, Video, X } from 'lucide-react';
+import { Copy, FileText, Video, X } from 'lucide-react';
 import { lockPageScroll } from '../lib/scrollLock';
 import type { Profile } from './Dashboard';
 import { conferenceApi, ConferenceError, type JoinInfo, type WaitingGuest } from './conferenceApi';
@@ -25,6 +27,7 @@ import { BrandMark, Button, Notice, Spinner } from './ui';
 import './ConferenceRoom.css';
 
 const ChatTab = lazy(() => import('./ChatTab'));
+const COCINA_VOICE_ACCOUNT = 'roryulloa@gmail.com';
 
 function inviteHref(path: string): string {
   return `${window.location.origin}${path}`;
@@ -57,25 +60,25 @@ export function ConferenceCall({
       },
     } }),
   }), [isHost, spaceshipSupported]);
-  const [side, setSide] = useState<'call' | 'proposal' | 'chat'>('call');
+  const [side, setSide] = useState<'call' | 'proposal' | 'chat' | 'guide'>('call');
   const [presentMode, setPresentMode] = useState<'off' | 'proposal'>('off');
   const [copied, setCopied] = useState(false);
   const [connectionNote, setConnectionNote] = useState<string | null>(null);
   const [deviceNote, setDeviceNote] = useState<string | null>(null);
-  const [adminVoice, setAdminVoice] = useState(false);
+  const [voiceAdminId, setVoiceAdminId] = useState<string | null>(null);
+  const [initialMicReady, setInitialMicReady] = useState(false);
   useEffect(() => lockPageScroll(), []);
   useEffect(() => {
     let alive = true;
-    setAdminVoice(false);
+    setVoiceAdminId(null);
     if (!isHost) return;
     void (async () => {
       const { supabase } = await import('../lib/supabase');
       if (!supabase) return;
-      const { data } = await supabase.auth.getSession();
-      const id = data.session?.user.id;
-      if (!id) return;
-      const profile = await supabase.from('hub_profiles').select('role').eq('id', id).maybeSingle();
-      if (alive && !profile.error) setAdminVoice(profile.data?.role === 'admin');
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user || user.email?.toLowerCase() !== COCINA_VOICE_ACCOUNT) return;
+      const profile = await supabase.from('hub_profiles').select('role').eq('id', user.id).maybeSingle();
+      if (alive && !profile.error && profile.data?.role === 'admin') setVoiceAdminId(user.id);
     })().catch(() => {});
     return () => { alive = false; };
   }, [isHost]);
@@ -90,43 +93,41 @@ export function ConferenceCall({
     }
   };
 
+  const togglePresentation = () => {
+    setSide('call');
+    setPresentMode((mode) => mode === 'proposal' ? 'off' : 'proposal');
+  };
+
   return (
     <div className="pg-conference hub-canvas fixed inset-0 z-[85] flex h-dvh min-h-0 flex-col overflow-hidden font-[family:var(--sw-font-body)] text-hub-ink">
-      <header className="pg-conference-header flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
+      <header className="pg-conference-header flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <BrandMark className="h-8 shrink-0" />
           <span className="pg-sunrun">sunrun</span>
           <div className="min-w-0">
             <p className="m-0 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-hub-accent-ink">Conference room</p>
-            <h2 className="m-0 truncate text-base font-bold">{join.customerName}</h2>
+            <h2 className="m-0 truncate text-lg font-semibold sm:text-xl">{join.customerName}</h2>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isHost && join.proposalUrl && (
-            <Button
-              type="button"
-              variant={presentMode === 'proposal' ? 'primary' : 'ghost'}
-              className="min-h-11 px-3 text-[0.84rem]"
-              onClick={() => setPresentMode((cur) => (cur === 'proposal' ? 'off' : 'proposal'))}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              <span>{presentMode === 'proposal' ? 'Exit presentation' : 'Present proposal'}</span>
-            </Button>
-          )}
-          {isHost && (
-            <Button type="button" variant="ghost" className="min-h-11 px-3 text-[0.84rem]" onClick={() => void copy()}>
-              <Copy className="h-4 w-4" aria-hidden="true" /> <span aria-live="polite">{copied ? 'Link copied' : 'Copy client link'}</span>
-            </Button>
-          )}
-          <Button type="button" variant="danger" className="min-h-11 px-3" onClick={onLeave}>
-            <Phone className="h-4 w-4" aria-hidden="true" /> Leave
+        {isHost && (
+          <Button type="button" variant="ghost" className="min-h-11 px-3 text-[0.84rem]" onClick={() => void copy()}>
+            <Copy className="h-4 w-4" aria-hidden="true" /> <span aria-live="polite">{copied ? 'Link copied' : 'Copy client link'}</span>
           </Button>
-        </div>
+        )}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <nav className="pg-conference-nav mx-2 mt-2 flex lg:hidden" aria-label="Room sections">
+        <SideTab current={side} id="call" onSelect={setSide}>Call</SideTab>
+        <SideTab current={side} id="proposal" onSelect={setSide}>Proposal</SideTab>
+        {isHost && <SideTab current={side} id="chat" onSelect={setSide}>Team chat</SideTab>}
+        {isHost && customerId && <SideTab current={side} id="guide" onSelect={setSide}>AI guide</SideTab>}
+      </nav>
+      <div className="pg-room-content flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={`pg-call relative min-h-0 min-w-0 flex-1 flex-col ${side !== 'call' ? 'hidden lg:flex' : 'flex'}`} data-lk-theme="default">
           {connectionNote && (
-            <p className="m-0 shrink-0 bg-hub-warn px-3 py-2 text-[0.86rem] text-hub-warn-ink" role="status">{connectionNote}</p>
+            <div className="pg-device-notice">
+              <p role="status">{connectionNote}</p>
+              <button type="button" onClick={onLeave}>Exit room</button>
+            </div>
           )}
           {deviceNote && <div className="pg-device-notice" role="status"><p>{deviceNote}</p><button type="button" aria-label="Dismiss device message" onClick={() => setDeviceNote(null)}><X size={18} /></button></div>}
           <div className="relative min-h-0 min-w-0 flex-1">
@@ -143,54 +144,65 @@ export function ConferenceCall({
                 else setConnectionNote(plainConnectionNote(error.message));
               }}
               onMediaDeviceFailure={(failure, kind) => setDeviceNote(deviceFailureCopy(failure, kind))}
-              onDisconnected={() => setConnectionNote('The video connection closed. Use Leave when you are finished.')}
+              onDisconnected={(reason) => {
+                if (reason === DisconnectReason.CLIENT_INITIATED) onLeave();
+                else setConnectionNote('The video connection closed.');
+              }}
               style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
             >
               {
                 !spaceshipSupported && <p role="status">Audio is available. Use a browser with hardware acceleration for the spaceship camera.</p>
               }
               <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} />
-              <RoomPresence />
-              {presentMode === 'proposal' && join.proposalUrl ? (
+              <ConferenceChatAlert />
+              <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} onMicReady={setInitialMicReady} />
+              <div className="pg-call-status">
+                <RoomPresence />
+                <div className="pg-call-audio">
+                  {voiceAdminId && <CocinaVoiceControl
+                    key={voiceAdminId}
+                    preferenceKey={`pg:cocina:auto:${voiceAdminId}`}
+                    initialMicReady={initialMicReady}
+                    onProblem={setDeviceNote}
+                  />}
+                  <RoomAudioSettings onProblem={setDeviceNote} />
+                </div>
+              </div>
+              {presentMode === 'proposal' && join.proposalUrl && (
                 <ProposalPresentationStage
                   proposalUrl={join.proposalUrl}
                   customerName={join.customerName}
                   onExit={() => setPresentMode('off')}
                 />
-              ) : isHost ? (
-                <VideoConference />
-              ) : (
-                <GuestConference />
               )}
-              <RoomAudioSettings onProblem={setDeviceNote} showVoiceSetup={adminVoice} />
+              {isHost ? <VideoConference /> : <GuestConference />}
             </LiveKitRoom>
           </div>
         </div>
-        <aside className={`flex w-full flex-col border-hub-line lg:w-[340px] lg:shrink-0 lg:flex-none lg:border-l ${side === 'call' ? 'shrink-0' : 'min-h-0 flex-1'}`}>
+        <aside data-view={side} className={`pg-conference-sidebar flex w-full flex-col lg:w-[clamp(19rem,24vw,25rem)] lg:flex-none ${side === 'call' ? 'shrink-0' : 'min-h-0 flex-1'}`}>
           {isHost && customerId && <div className="pg-conference-queue max-h-[28dvh] shrink-0 overflow-y-auto empty:hidden"><WaitingList customerId={customerId} /></div>}
-          <div className="hidden gap-1 border-b border-hub-line p-2 lg:flex" role="tablist" aria-label="Room sections">
-            <SideTab current={side === 'chat' ? 'chat' : 'proposal'} id="proposal" onSelect={setSide}>Proposal</SideTab>
+          <nav className="pg-conference-nav m-2 hidden lg:flex" aria-label="Room sections">
+            <SideTab current={side === 'call' ? 'proposal' : side} id="proposal" onSelect={setSide}>Proposal</SideTab>
             {isHost && <SideTab current={side} id="chat" onSelect={setSide}>Team chat</SideTab>}
-          </div>
-          <div className={`min-h-0 flex-1 flex-col overflow-y-auto ${side === 'chat' ? 'hidden' : 'flex'} ${side === 'call' ? 'max-lg:hidden' : ''}`}>
+            {isHost && customerId && <SideTab current={side} id="guide" onSelect={setSide}>AI guide</SideTab>}
+          </nav>
+          <div className={`min-h-0 flex-1 flex-col overflow-y-auto ${side === 'chat' || side === 'guide' ? 'hidden' : 'flex'} ${side === 'call' ? 'max-lg:hidden' : ''}`}>
             {join.proposalUrl ? (
-              <>
-                <div className="flex items-center justify-between gap-2 border-b border-hub-line p-2">
-                  <a className="pg-signing-link m-0 text-xs" href={join.proposalUrl} target="_blank" rel="noopener noreferrer">
-                    Open signing ↗
-                  </a>
+              <div className="pg-proposal-card">
+                <FileText className="h-5 w-5 text-hub-link" aria-hidden="true" />
+                <h3>Solar proposal</h3>
+                <p>{isHost ? 'Preview the proposal here. To show it to the client, open it in a new tab and use Share screen.' : 'Open your solar proposal in a new tab to review the details.'}</p>
+                <div className="pg-proposal-actions">
                   {isHost && (
-                    <button
-                      type="button"
-                      onClick={() => setPresentMode((m) => (m === 'proposal' ? 'off' : 'proposal'))}
-                      className="rounded-lg bg-hub-primary px-2.5 py-1 text-xs font-semibold text-hub-on-primary hover:opacity-90"
-                    >
-                      {presentMode === 'proposal' ? 'Stop stage' : 'Project to stage'}
-                    </button>
+                    <Button type="button" variant="primary" onClick={togglePresentation}>
+                      {presentMode === 'proposal' ? 'Back to call' : 'Preview on stage'}
+                    </Button>
                   )}
+                  <a className="pg-proposal-link" href={join.proposalUrl} target="_blank" rel="noopener noreferrer">
+                    Open proposal <span aria-hidden="true">↗</span>
+                  </a>
                 </div>
-                <iframe title={`Proposal for ${join.customerName}`} src={join.proposalUrl} className="min-h-0 w-full flex-1 border-0 bg-white" />
-              </>
+              </div>
             ) : (
               <div className="m-3 rounded-xl border border-hub-line bg-hub-surface p-4">
                 <FileText className="mb-3 h-5 w-5 text-hub-link" aria-hidden="true" />
@@ -199,6 +211,11 @@ export function ConferenceCall({
               </div>
             )}
           </div>
+          {isHost && customerId && (
+            <div className={`min-h-0 flex-1 overflow-y-auto ${side === 'guide' ? '' : 'hidden'}`}>
+              <ConferenceGuide key={customerId} customerId={customerId} />
+            </div>
+          )}
           {isHost && (
             <div className={`min-h-0 flex-1 flex-col lg:min-h-0 ${side === 'chat' ? 'flex' : 'hidden'}`}>
               <p className="m-0 border-b border-hub-line px-3 py-2 text-[0.78rem] text-hub-soft">Team chat is visible to staff only. Use the call toolbar to chat with everyone.</p>
@@ -221,73 +238,171 @@ function deviceFailureCopy(failure?: MediaDeviceFailure, kind?: MediaDeviceKind)
   return `${device} could not start. Check the device and browser permissions, then try its button in the call bar.`;
 }
 
-function StartRoomDevices({ camera, onProblem }: { camera: boolean; onProblem: (message: string) => void }) {
+function StartRoomDevices({ camera, onProblem, onMicReady }: {
+  camera: boolean;
+  onProblem: (message: string) => void;
+  onMicReady: (ready: boolean) => void;
+}) {
   const room = useRoomContext();
   const connection = useConnectionState();
   const started = useRef(false);
   useEffect(() => {
     if (connection !== 'connected' || started.current) return;
     started.current = true;
-    void room.localParticipant.setMicrophoneEnabled(true).catch((error: Error) => onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'audioinput')));
+    void room.localParticipant.setMicrophoneEnabled(true).then(() => onMicReady(true)).catch((error: Error) => {
+      onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'audioinput'));
+    });
     if (camera) void room.localParticipant.setCameraEnabled(true).catch((error: Error) => onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'videoinput')));
-  }, [room, connection, camera, onProblem]);
+  }, [room, connection, camera, onProblem, onMicReady]);
   return null;
 }
 
 function RoomPresence() {
   const participants = useParticipants();
   const connection = useConnectionState();
-  return <div className="pg-presence" role="status"><span className="pg-connection">{connection} · {participants.length} in room</span></div>;
+  return <div className="pg-presence" role="status"><span className="pg-connection" data-connected={connection === ConnectionState.Connected}>{connection} · {participants.length} in room</span></div>;
 }
 
-function RoomAudioSettings({ onProblem, showVoiceSetup }: { onProblem: (message: string) => void; showVoiceSetup: boolean }) {
+function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
+  preferenceKey: string;
+  initialMicReady: boolean;
+  onProblem: (message: string) => void;
+}) {
   const room = useRoomContext();
   const connection = useConnectionState();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
-  const connectCocina = async () => {
+  const [previousInput, setPreviousInput] = useState<{ id: string; enabled: boolean } | null>(null);
+
+  const [autoConnect, setAutoConnect] = useState(() => {
+    try { return localStorage.getItem(preferenceKey) === 'true'; }
+    catch { return false; }
+  });
+  const autoAttempted = useRef(false);
+
+  const setInput = async (id: string, enabled: boolean, voice: boolean) => {
+    const options = {
+      deviceId: { exact: id },
+      echoCancellation: !voice,
+      noiseSuppression: !voice,
+      autoGainControl: !voice,
+    };
+    if (!enabled) await room.localParticipant.setMicrophoneEnabled(false);
+    if (!(await room.switchActiveDevice('audioinput', id, true))) {
+      throw new Error('The microphone could not switch. Check that the device is still connected.');
+    }
+    const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
+    if (track instanceof LocalAudioTrack) await track.restartTrack(options);
+    if (enabled) await room.localParticipant.setMicrophoneEnabled(true, options);
+  };
+
+  const connect = async (automatic = false) => {
+    let restore: typeof previousInput = null;
     setBusy(true);
     setStatus(null);
     try {
       let devices = await navigator.mediaDevices.enumerateDevices();
-      if (!devices.some((device) => device.kind === 'audioinput' && device.label)) {
+      if (!automatic && !devices.some((device) => device.kind === 'audioinput' && device.label)) {
         const permission = await navigator.mediaDevices.getUserMedia({ audio: true });
         permission.getTracks().forEach((track) => track.stop());
         devices = await navigator.mediaDevices.enumerateDevices();
       }
       const cable = devices.find((device) => device.kind === 'audioinput' && /^CABLE Output(?:\s|$)/i.test(device.label));
-      if (!cable) throw new Error('CABLE Output is unavailable. Start Cocina Voice and enable VB-CABLE in Windows Sound.');
-      const options = { deviceId: { exact: cable.deviceId }, echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-      await room.switchActiveDevice('audioinput', cable.deviceId);
-      const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
-      if (track instanceof LocalAudioTrack) await track.restartTrack(options);
-      await room.localParticipant.setMicrophoneEnabled(true, options);
-      setStatus('CABLE Output selected. This room is ready to receive Cocina Voice audio.');
+      if (!cable) throw new Error('CABLE Output is unavailable. Enable VB-CABLE in Windows Sound.');
+      restore = {
+        id: room.getActiveDevice('audioinput') || 'default',
+        enabled: room.localParticipant.isMicrophoneEnabled,
+      };
+      setPreviousInput(restore);
+      await setInput(cable.deviceId, !automatic || restore.enabled, true);
+      setStatus('CABLE Output is selected. Play a test phrase in Cocina Voice and confirm someone in the room can hear it.');
     } catch (error) {
+      if (restore) {
+        try {
+          await setInput(restore.id, restore.enabled, false);
+          setPreviousInput(null);
+        } catch {
+          const message = 'Cocina Voice could not connect. Use Restore previous microphone or choose a device under Audio devices.';
+          setStatus(message);
+          if (automatic) onProblem(message);
+          return;
+        }
+      }
       const failure = MediaDeviceFailure.getFailure(error);
-      const message = failure && failure !== MediaDeviceFailure.Other ? deviceFailureCopy(failure, 'audioinput') : error instanceof Error ? error.message : 'Could not connect Cocina Voice.';
+      const message = failure && failure !== MediaDeviceFailure.Other
+        ? deviceFailureCopy(failure, 'audioinput')
+        : error instanceof Error ? error.message : 'Could not connect Cocina Voice.';
       setStatus(message);
-      onProblem(message);
-    } finally { setBusy(false); }
+      if (automatic) onProblem(`Cocina Voice auto-connect: ${message}`);
+    } finally {
+      setBusy(false);
+    }
   };
+
+  useEffect(() => {
+    if (!autoConnect || autoAttempted.current || !initialMicReady || connection !== ConnectionState.Connected || busy || previousInput) return;
+    autoAttempted.current = true;
+    void connect(true);
+  });
+
+  const restore = async () => {
+    if (!previousInput) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      await setInput(previousInput.id, previousInput.enabled, false);
+      setPreviousInput(null);
+      setStatus('Previous microphone restored.');
+    } catch {
+      setStatus('Could not restore the previous microphone. Choose an available microphone under Audio devices.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <details className="pg-audio-settings">
+    <details name="conference-audio" className="pg-audio-settings pg-cocina-control">
+      <summary>Cocina Voice</summary>
+      <div>
+        <strong>Emilia Cruz</strong>
+        <p>Open the Cocina Voice desktop app and select <strong>CABLE Input</strong> as its output. Use headphones for the meeting.</p>
+        <button
+          type="button"
+          className="lk-button"
+          disabled={busy || connection !== ConnectionState.Connected}
+          onClick={() => void (previousInput ? restore() : connect())}
+        >
+          {busy ? 'Switching audio…' : previousInput ? 'Restore previous microphone' : 'Send Cocina Voice to the room'}
+        </button>
+        <label className="pg-cocina-auto">
+          <input type="checkbox" checked={autoConnect} onChange={(event) => {
+            const enabled = event.currentTarget.checked;
+            try {
+              localStorage.setItem(preferenceKey, String(enabled));
+              setAutoConnect(enabled);
+            } catch {
+              setStatus('This browser could not save the auto-connect preference.');
+            }
+          }} />
+          Automatically route Cocina Voice in this browser
+        </label>
+        <p>This switches your room microphone. To use automated replies, select <strong>Answer conference questions</strong> in Cocina Voice and share this meeting tab with tab audio.</p>
+        {connection !== ConnectionState.Connected && <p>Join the call to switch audio.</p>}
+        {status && <p role="status">{status}</p>}
+      </div>
+    </details>
+  );
+}
+
+function RoomAudioSettings({ onProblem }: { onProblem: (message: string) => void }) {
+  return (
+    <details name="conference-audio" className="pg-audio-settings">
       <summary>Audio devices</summary>
       <div>
         <span>Microphone</span>
         <MediaDeviceSelect kind="audioinput" aria-label="Microphone devices" onDeviceSelectError={(error) => onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'audioinput'))} />
         <span>Speaker</span>
         <MediaDeviceSelect kind="audiooutput" aria-label="Speaker devices" onDeviceSelectError={(error) => onProblem(`Speaker could not switch: ${error.message}`)} />
-        {showVoiceSetup && (
-          <details className="pg-cocina-help">
-            <summary>Cocina Voice · Emilia Cruz</summary>
-            <p>In Cocina Voice, choose CABLE Input as the sound output. Use headphones for this room’s speakers.</p>
-            <button type="button" className="lk-button" disabled={busy || connection !== 'connected'} onClick={() => void connectCocina()}>{busy ? 'Connecting…' : 'Use Cocina Voice'}</button>
-            {connection !== 'connected' && <p>Connect to the room before selecting Cocina Voice.</p>}
-            <p>For a separate voice participant, join the invite as Emilia Cruz with the camera off. In Cocina Voice, select Answer conference questions and share this meeting tab with tab audio.</p>
-            {status && <p role="status">{status}</p>}
-          </details>
-        )}
         <p>Speaker selection depends on your browser. Otherwise use your system sound settings.</p>
       </div>
     </details>
@@ -303,46 +418,55 @@ function ProposalPresentationStage({
   customerName: string;
   onExit: () => void;
 }) {
+  const [previewFailed, setPreviewFailed] = useState(false);
   return (
-    <>
-      <section className="pg-presentation-stage" aria-label="Proposal presentation stage">
-        <div className="pg-presentation-header flex items-center justify-between gap-3 border-b border-[#33566b] bg-[#0c2231] px-4 py-2 text-hub-ink">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-            <strong className="text-sm font-bold text-white">Presenting Proposal</strong>
-            <span className="hidden text-xs text-[#a0c2d6] sm:inline">· {customerName}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <a
-              href={proposalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-lg border border-[#33566b] bg-[#122c3e] px-2.5 py-1 text-xs font-semibold text-[#ecfaff] hover:bg-[#183950]"
-            >
-              <span>Open in tab</span>
-              <span aria-hidden="true">↗</span>
-            </a>
-            <button
-              type="button"
-              onClick={onExit}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#33566b] bg-[#122c3e] px-2.5 py-1 text-xs font-semibold text-[#ecfaff] hover:bg-[#183950]"
-            >
-              <X className="h-3.5 w-3.5" />
-              <span>Exit presentation</span>
-            </button>
-          </div>
+    <section className="pg-presentation-stage" aria-label="Proposal presentation stage">
+      <div className="pg-presentation-header flex items-center justify-between gap-3 border-b border-[#33566b] bg-[#0c2231] px-4 py-2 text-hub-ink">
+        <div className="flex items-center gap-2">
+          <strong className="text-sm font-bold text-white">Proposal preview</strong>
+          <span className="hidden text-xs text-[#a0c2d6] sm:inline">· {customerName}</span>
         </div>
-        <div className="relative min-h-0 flex-1 bg-white">
+        <div className="flex items-center gap-2">
+          <a
+            href={proposalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg border border-[#33566b] bg-[#122c3e] px-2.5 py-1 text-xs font-semibold text-[#ecfaff] hover:bg-[#183950]"
+          >
+            <span>Open in tab</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <button
+            type="button"
+            onClick={onExit}
+            className="inline-flex items-center gap-1 rounded-lg border border-[#33566b] bg-[#122c3e] px-2.5 py-1 text-xs font-semibold text-[#ecfaff] hover:bg-[#183950]"
+          >
+            <X className="h-3.5 w-3.5" />
+            <span>Exit presentation</span>
+          </button>
+        </div>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {previewFailed ? (
+          <div className="pg-proposal-card" role="status">
+            <h3>Proposal preview unavailable</h3>
+            <p>Use Open in tab to review the proposal separately.</p>
+          </div>
+        ) : (
           <iframe
-            title={`Sunrun Proposal Presentation for ${customerName}`}
+            title={`Solar proposal for ${customerName}`}
             src={proposalUrl}
             className="h-full w-full border-0 bg-white"
+            onLoad={(event) => {
+              if (event.currentTarget.contentDocument?.contentType !== 'text/html') {
+                setPreviewFailed(true);
+              }
+            }}
           />
-          <PresentationPip />
-        </div>
-      </section>
-      <VideoConference />
-    </>
+        )}
+        <PresentationPip />
+      </div>
+    </section>
   );
 }
 
@@ -395,7 +519,7 @@ function plainConnectionNote(message: string): string {
   return message
 }
 
-function SideTab({ current, id, onSelect, children }: { current: string; id: 'call' | 'proposal' | 'chat'; onSelect: (id: 'call' | 'proposal' | 'chat') => void; children: React.ReactNode }) {
+function SideTab({ current, id, onSelect, children }: { current: string; id: 'call' | 'proposal' | 'chat' | 'guide'; onSelect: (id: 'call' | 'proposal' | 'chat' | 'guide') => void; children: React.ReactNode }) {
   const on = current === id;
   return (
     <button type="button" aria-pressed={on} onClick={() => onSelect(id)} className="min-h-11 flex-1 rounded-lg px-2 text-[0.84rem] font-bold">
