@@ -15,6 +15,8 @@ import '@livekit/components-styles';
 import '@livekit/components-styles/prefabs';
 import './conference.css';
 import CallWrapUp from './CallWrapUp';
+import ConferenceChatAlert from './ConferenceChatAlert';
+import ConferenceGuide from './ConferenceGuide';
 import { BackgroundProcessor, supportsBackgroundProcessors } from '@livekit/track-processors';
 import { Copy, FileText, Video, X } from 'lucide-react';
 import { lockPageScroll } from '../lib/scrollLock';
@@ -58,7 +60,7 @@ export function ConferenceCall({
       },
     } }),
   }), [isHost, spaceshipSupported]);
-  const [side, setSide] = useState<'call' | 'proposal' | 'chat'>('call');
+  const [side, setSide] = useState<'call' | 'proposal' | 'chat' | 'guide'>('call');
   const [presentMode, setPresentMode] = useState<'off' | 'proposal'>('off');
   const [copied, setCopied] = useState(false);
   const [connectionNote, setConnectionNote] = useState<string | null>(null);
@@ -117,6 +119,7 @@ export function ConferenceCall({
         <SideTab current={side} id="call" onSelect={setSide}>Call</SideTab>
         <SideTab current={side} id="proposal" onSelect={setSide}>Proposal</SideTab>
         {isHost && <SideTab current={side} id="chat" onSelect={setSide}>Team chat</SideTab>}
+        {isHost && customerId && <SideTab current={side} id="guide" onSelect={setSide}>AI guide</SideTab>}
       </nav>
       <div className="pg-room-content flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className={`pg-call relative min-h-0 min-w-0 flex-1 flex-col ${side !== 'call' ? 'hidden lg:flex' : 'flex'}`} data-lk-theme="default">
@@ -150,6 +153,8 @@ export function ConferenceCall({
               {
                 !spaceshipSupported && <p role="status">Audio is available. Use a browser with hardware acceleration for the spaceship camera.</p>
               }
+              <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} />
+              <ConferenceChatAlert />
               <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} onMicReady={setInitialMicReady} />
               <div className="pg-call-status">
                 <RoomPresence />
@@ -177,10 +182,11 @@ export function ConferenceCall({
         <aside data-view={side} className={`pg-conference-sidebar flex w-full flex-col lg:w-[clamp(19rem,24vw,25rem)] lg:flex-none ${side === 'call' ? 'shrink-0' : 'min-h-0 flex-1'}`}>
           {isHost && customerId && <div className="pg-conference-queue max-h-[28dvh] shrink-0 overflow-y-auto empty:hidden"><WaitingList customerId={customerId} /></div>}
           <nav className="pg-conference-nav m-2 hidden lg:flex" aria-label="Room sections">
-            <SideTab current={side === 'chat' ? 'chat' : 'proposal'} id="proposal" onSelect={setSide}>Proposal</SideTab>
+            <SideTab current={side === 'call' ? 'proposal' : side} id="proposal" onSelect={setSide}>Proposal</SideTab>
             {isHost && <SideTab current={side} id="chat" onSelect={setSide}>Team chat</SideTab>}
+            {isHost && customerId && <SideTab current={side} id="guide" onSelect={setSide}>AI guide</SideTab>}
           </nav>
-          <div className={`min-h-0 flex-1 flex-col overflow-y-auto ${side === 'chat' ? 'hidden' : 'flex'} ${side === 'call' ? 'max-lg:hidden' : ''}`}>
+          <div className={`min-h-0 flex-1 flex-col overflow-y-auto ${side === 'chat' || side === 'guide' ? 'hidden' : 'flex'} ${side === 'call' ? 'max-lg:hidden' : ''}`}>
             {join.proposalUrl ? (
               <div className="pg-proposal-card">
                 <FileText className="h-5 w-5 text-hub-link" aria-hidden="true" />
@@ -205,6 +211,11 @@ export function ConferenceCall({
               </div>
             )}
           </div>
+          {isHost && customerId && (
+            <div className={`min-h-0 flex-1 overflow-y-auto ${side === 'guide' ? '' : 'hidden'}`}>
+              <ConferenceGuide key={customerId} customerId={customerId} />
+            </div>
+          )}
           {isHost && (
             <div className={`min-h-0 flex-1 flex-col lg:min-h-0 ${side === 'chat' ? 'flex' : 'hidden'}`}>
               <p className="m-0 border-b border-hub-line px-3 py-2 text-[0.78rem] text-hub-soft">Team chat is visible to staff only. Use the call toolbar to chat with everyone.</p>
@@ -508,7 +519,7 @@ function plainConnectionNote(message: string): string {
   return message
 }
 
-function SideTab({ current, id, onSelect, children }: { current: string; id: 'call' | 'proposal' | 'chat'; onSelect: (id: 'call' | 'proposal' | 'chat') => void; children: React.ReactNode }) {
+function SideTab({ current, id, onSelect, children }: { current: string; id: 'call' | 'proposal' | 'chat' | 'guide'; onSelect: (id: 'call' | 'proposal' | 'chat' | 'guide') => void; children: React.ReactNode }) {
   const on = current === id;
   return (
     <button type="button" aria-pressed={on} onClick={() => onSelect(id)} className="min-h-11 flex-1 rounded-lg px-2 text-[0.84rem] font-bold">
