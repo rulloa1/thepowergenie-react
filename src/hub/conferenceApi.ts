@@ -59,6 +59,11 @@ export type ActiveRoom = {
 };
 
 export const conferenceApi = {
+  guidance: (customerId: string, topic: 'next' | 'wrap') => call<{
+    text: string; fallback: boolean; tasks: { title: string; due_at: string | null }[]; proposalStatus: string | null;
+  }>('guidance', {
+    auth: true, method: 'POST', body: { customerId, topic },
+  }),
   brief: (customerId: string) => call<{ proposal: string | null; lastCall: { title: string; detail: string | null } | null }>('brief', { auth: true, query: { customerId } }),
   wrapUp: (customerId: string, entryId: string, outcome: string, note: string, dueAt: string | null) =>
     call<{ ok: true }>('wrap-up', { method: 'POST', auth: true, body: { customerId, entryId, outcome, note, dueAt } }),
