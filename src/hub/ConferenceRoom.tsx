@@ -340,9 +340,15 @@ function ProposalPresentationStage({
             src={proposalUrl}
             className="h-full w-full border-0 bg-white"
             onLoad={(event) => {
-              const doc = event.currentTarget.contentDocument;
-              if (doc && doc.contentType !== 'text/html') {
-                setPreviewFailed(true);
+              const iframe = event.currentTarget;
+              try {
+                // Same-origin check: accessing contentWindow.document throws for cross-origin
+                const doc = iframe.contentDocument || iframe.contentWindow.document;
+                if (doc && doc.contentType !== 'text/html') {
+                  setPreviewFailed(true);
+                }
+              } catch {
+                // Cross-origin: cannot inspect content, assume preview is usable
               }
             }}
           />
