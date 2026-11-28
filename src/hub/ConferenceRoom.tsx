@@ -25,6 +25,7 @@ import { BrandMark, Button, Notice, Spinner } from './ui';
 import './ConferenceRoom.css';
 
 const ChatTab = lazy(() => import('./ChatTab'));
+const COCINA_VOICE_ACCOUNT = 'roryulloa@gmail.com';
 
 function inviteHref(path: string): string {
   return `${window.location.origin}${path}`;
@@ -72,11 +73,10 @@ export function ConferenceCall({
     void (async () => {
       const { supabase } = await import('../lib/supabase');
       if (!supabase) return;
-      const { data } = await supabase.auth.getSession();
-      const id = data.session?.user.id;
-      if (!id) return;
-      const profile = await supabase.from('hub_profiles').select('role').eq('id', id).maybeSingle();
-      if (alive && !profile.error) setVoiceAdminId(profile.data?.role === 'admin' ? id : null);
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user || user.email?.toLowerCase() !== COCINA_VOICE_ACCOUNT) return;
+      const profile = await supabase.from('hub_profiles').select('role').eq('id', user.id).maybeSingle();
+      if (alive && !profile.error && profile.data?.role === 'admin') setVoiceAdminId(user.id);
     })().catch(() => {});
     return () => { alive = false; };
   }, [isHost]);
