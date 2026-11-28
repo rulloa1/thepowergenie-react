@@ -47,25 +47,19 @@ export function ConferenceCall({
   startWithCamera?: boolean;
   onLeave: () => void;
 }) {
-  const backgroundSupported = supportsBackgroundProcessors();
-  const cameraScene = join.cameraScene ?? (isHost ? 'solar-studio' : 'garden-atrium');
+  const spaceshipSupported = !isHost || supportsBackgroundProcessors();
   const roomOptions = React.useMemo(() => ({
     audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    videoCaptureDefaults: {
-      resolution: { width: 960, height: 540, frameRate: 24 },
-      processor: backgroundSupported
-        ? BackgroundProcessor({
-          mode: 'virtual-background',
-          imagePath: new URL(`/assets/conference/${cameraScene}.webp`, window.location.origin).href,
-        })
-        : {
-          name: 'conference-background-unavailable',
-          async init() { throw new Error('This browser cannot apply the conference camera background.'); },
-          async restart() { throw new Error('Conference camera background unavailable.'); },
-          async destroy() {},
-        },
-    },
-  }), [backgroundSupported, cameraScene]);
+    ...(isHost && { videoCaptureDefaults: {
+      resolution: { width: 1280, height: 720, frameRate: 24 },
+      processor: spaceshipSupported ? BackgroundProcessor({ mode: 'virtual-background', imagePath: new URL('/assets/conference/orbital-lounge.webp', window.location.origin).href }) : {
+        name: 'spaceship-unavailable',
+        async init() { throw new Error('This browser cannot separate the host from the camera background.'); },
+        async restart() { throw new Error('Spaceship camera unavailable.'); },
+        async destroy() {},
+      },
+    } }),
+  }), [isHost, spaceshipSupported]);
   const [side, setSide] = useState<'call' | 'proposal' | 'chat' | 'guide'>('call');
   const [presentMode, setPresentMode] = useState<'off' | 'proposal'>('off');
   const [copied, setCopied] = useState(false);
@@ -157,10 +151,10 @@ export function ConferenceCall({
               style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
             >
               {
-                !backgroundSupported && <p className="m-0 px-2 py-1 text-sm text-hub-soft" role="status">Audio is available. To use video with your conference background, join from a browser with hardware acceleration.</p>
+                !spaceshipSupported && <p role="status">Audio is available. Use a browser with hardware acceleration for the spaceship camera.</p>
               }
               <ConferenceChatAlert />
-              <StartRoomDevices camera={startWithCamera && backgroundSupported} onProblem={setDeviceNote} onMicReady={setInitialMicReady} />
+              <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} onMicReady={setInitialMicReady} />
               <div className="pg-call-status">
                 <RoomPresence />
                 <div className="pg-call-audio">
@@ -508,7 +502,7 @@ function GuestConference() {
   return <>
     {!sharing && <button type="button" className="pg-view-switch" onClick={() => setGallery(value => !value)}>{gallery ? 'Show host stage' : 'Show participants'}</button>}
     {showStage && <section className="pg-host-stage" aria-label="Host stage">
-      <div className="pg-host-scene">
+      <div className="pg-host-scene" data-waiting={!host}>
         {camera && <div className="pg-projection"><VideoTrack trackRef={camera} /></div>}
         <p role="status">{host ? camera ? host.name || 'Host' : (host.name || 'Host') + ' · Camera off or connecting' : 'Waiting for host'}</p>
       </div>
