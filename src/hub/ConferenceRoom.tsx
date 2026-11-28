@@ -62,11 +62,12 @@ export function ConferenceCall({
   const [copied, setCopied] = useState(false);
   const [connectionNote, setConnectionNote] = useState<string | null>(null);
   const [deviceNote, setDeviceNote] = useState<string | null>(null);
-  const [adminVoice, setAdminVoice] = useState(false);
+  const [voiceAdminId, setVoiceAdminId] = useState<string | null>(null);
+  const [initialMicReady, setInitialMicReady] = useState(false);
   useEffect(() => lockPageScroll(), []);
   useEffect(() => {
     let alive = true;
-    setAdminVoice(false);
+    setVoiceAdminId(null);
     if (!isHost) return;
     void (async () => {
       const { supabase } = await import('../lib/supabase');
@@ -75,7 +76,7 @@ export function ConferenceCall({
       const id = data.session?.user.id;
       if (!id) return;
       const profile = await supabase.from('hub_profiles').select('role').eq('id', id).maybeSingle();
-      if (alive && !profile.error) setAdminVoice(profile.data?.role === 'admin');
+      if (alive && !profile.error) setVoiceAdminId(profile.data?.role === 'admin' ? id : null);
     })().catch(() => {});
     return () => { alive = false; };
   }, [isHost]);
@@ -149,11 +150,16 @@ export function ConferenceCall({
               {
                 !spaceshipSupported && <p role="status">Audio is available. Use a browser with hardware acceleration for the spaceship camera.</p>
               }
-              <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} />
+              <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} onMicReady={setInitialMicReady} />
               <div className="pg-call-status">
                 <RoomPresence />
                 <div className="pg-call-audio">
-                  {adminVoice && <CocinaVoiceControl />}
+                  {voiceAdminId && <CocinaVoiceControl
+                    key={voiceAdminId}
+                    preferenceKey={`pg:cocina:auto:${voiceAdminId}`}
+                    initialMicReady={initialMicReady}
+                    onProblem={setDeviceNote}
+                  />}
                   <RoomAudioSettings onProblem={setDeviceNote} />
                 </div>
               </div>
@@ -221,16 +227,22 @@ function deviceFailureCopy(failure?: MediaDeviceFailure, kind?: MediaDeviceKind)
   return `${device} could not start. Check the device and browser permissions, then try its button in the call bar.`;
 }
 
-function StartRoomDevices({ camera, onProblem }: { camera: boolean; onProblem: (message: string) => void }) {
+function StartRoomDevices({ camera, onProblem, onMicReady }: {
+  camera: boolean;
+  onProblem: (message: string) => void;
+  onMicReady: (ready: boolean) => void;
+}) {
   const room = useRoomContext();
   const connection = useConnectionState();
   const started = useRef(false);
   useEffect(() => {
     if (connection !== 'connected' || started.current) return;
     started.current = true;
-    void room.localParticipant.setMicrophoneEnabled(true).catch((error: Error) => onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'audioinput')));
+    void room.localParticipant.setMicrophoneEnabled(true).then(() => onMicReady(true)).catch((error: Error) => {
+      onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'audioinput'));
+    });
     if (camera) void room.localParticipant.setCameraEnabled(true).catch((error: Error) => onProblem(deviceFailureCopy(MediaDeviceFailure.getFailure(error), 'videoinput')));
-  }, [room, connection, camera, onProblem]);
+  }, [room, connection, camera, onProblem, onMicReady]);
   return null;
 }
 
@@ -240,12 +252,22 @@ function RoomPresence() {
   return <div className="pg-presence" role="status"><span className="pg-connection" data-connected={connection === ConnectionState.Connected}>{connection} · {participants.length} in room</span></div>;
 }
 
-function CocinaVoiceControl() {
+function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
+  preferenceKey: string;
+  initialMicReady: boolean;
+  onProblem: (message: string) => void;
+}) {
   const room = useRoomContext();
   const connection = useConnectionState();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [previousInput, setPreviousInput] = useState<{ id: string; enabled: boolean } | null>(null);
+
+  const [autoConnect, setAutoConnect] = useState(() => {
+    try { return localStorage.getItem(preferenceKey) === 'true'; }
+    catch { return false; }
+  });
+  const autoAttempted = useRef(false);
 
   const setInput = async (id: string, enabled: boolean, voice: boolean) => {
     const options = {
@@ -263,13 +285,13 @@ function CocinaVoiceControl() {
     if (enabled) await room.localParticipant.setMicrophoneEnabled(true, options);
   };
 
-  const connect = async () => {
+  const connect = async (automatic = false) => {
     let restore: typeof previousInput = null;
     setBusy(true);
     setStatus(null);
     try {
       let devices = await navigator.mediaDevices.enumerateDevices();
-      if (!devices.some((device) => device.kind === 'audioinput' && device.label)) {
+      if (!automatic && !devices.some((device) => device.kind === 'audioinput' && device.label)) {
         const permission = await navigator.mediaDevices.getUserMedia({ audio: true });
         permission.getTracks().forEach((track) => track.stop());
         devices = await navigator.mediaDevices.enumerateDevices();
@@ -281,7 +303,7 @@ function CocinaVoiceControl() {
         enabled: room.localParticipant.isMicrophoneEnabled,
       };
       setPreviousInput(restore);
-      await setInput(cable.deviceId, true, true);
+      await setInput(cable.deviceId, !automatic || restore.enabled, true);
       setStatus('CABLE Output is selected. Play a test phrase in Cocina Voice and confirm someone in the room can hear it.');
     } catch (error) {
       if (restore) {
@@ -289,18 +311,28 @@ function CocinaVoiceControl() {
           await setInput(restore.id, restore.enabled, false);
           setPreviousInput(null);
         } catch {
-          setStatus('Cocina Voice could not connect. Use Restore previous microphone or choose a device under Audio devices.');
+          const message = 'Cocina Voice could not connect. Use Restore previous microphone or choose a device under Audio devices.';
+          setStatus(message);
+          if (automatic) onProblem(message);
           return;
         }
       }
       const failure = MediaDeviceFailure.getFailure(error);
-      setStatus(failure && failure !== MediaDeviceFailure.Other
+      const message = failure && failure !== MediaDeviceFailure.Other
         ? deviceFailureCopy(failure, 'audioinput')
-        : error instanceof Error ? error.message : 'Could not connect Cocina Voice.');
+        : error instanceof Error ? error.message : 'Could not connect Cocina Voice.';
+      setStatus(message);
+      if (automatic) onProblem(`Cocina Voice auto-connect: ${message}`);
     } finally {
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!autoConnect || autoAttempted.current || !initialMicReady || connection !== ConnectionState.Connected || busy || previousInput) return;
+    autoAttempted.current = true;
+    void connect(true);
+  });
 
   const restore = async () => {
     if (!previousInput) return;
@@ -331,6 +363,18 @@ function CocinaVoiceControl() {
         >
           {busy ? 'Switching audio…' : previousInput ? 'Restore previous microphone' : 'Send Cocina Voice to the room'}
         </button>
+        <label className="pg-cocina-auto">
+          <input type="checkbox" checked={autoConnect} onChange={(event) => {
+            const enabled = event.currentTarget.checked;
+            try {
+              localStorage.setItem(preferenceKey, String(enabled));
+              setAutoConnect(enabled);
+            } catch {
+              setStatus('This browser could not save the auto-connect preference.');
+            }
+          }} />
+          Automatically route Cocina Voice in this browser
+        </label>
         <p>This switches your room microphone. To use automated replies, select <strong>Answer conference questions</strong> in Cocina Voice and share this meeting tab with tab audio.</p>
         {connection !== ConnectionState.Connected && <p>Join the call to switch audio.</p>}
         {status && <p role="status">{status}</p>}

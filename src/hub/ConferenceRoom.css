@@ -91,6 +91,7 @@
   background: #20364d;
   border-color: #4a7797;
 }
+.pg-cocina-control .pg-cocina-auto { margin: .8rem 0 0; }
 .pg-cocina-control p { margin: .65rem 0; line-height: 1.5; }
 .pg-call-status .pg-audio-settings > summary { padding: .4rem .65rem; }
 .pg-call-status .pg-audio-settings > div {
