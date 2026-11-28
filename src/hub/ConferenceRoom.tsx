@@ -153,7 +153,6 @@ export function ConferenceCall({
               {
                 !spaceshipSupported && <p role="status">Audio is available. Use a browser with hardware acceleration for the spaceship camera.</p>
               }
-              <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} />
               <ConferenceChatAlert />
               <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} onMicReady={setInitialMicReady} />
               <div className="pg-call-status">
