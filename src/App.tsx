@@ -108,6 +108,7 @@ const config: Config = {
     {
       id: 'cta',
       label: 'Get Started',
+      scroll: 0.65,
       still: 'assets-v2/stills/06-cta.webp',
       stillMobile: 'assets-v2/stills/06-cta-m.webp',
       clip: 'assets-v2/vid/encoded/06-cta-loop.mp4',
@@ -276,6 +277,7 @@ export default function App() {
       <main id="world">
         <ScrollWorld
           config={config}
+          hasFollowingContent
           onNavigateBrands={() => handleNavigate('brands')}
         />
       </main>
@@ -300,7 +302,7 @@ export default function App() {
         submessage={toast.submessage}
       />
 
-      <section ref={quoteRef} className="quote-panel relative z-45 min-h-screen bg-[#F6F7FB] text-[#1A1A2E] p-[calc(clamp(84px,10vw,112px)+env(safe-area-inset-top))_clamp(16px,5vw,64px)_calc(40px+env(safe-area-inset-bottom))]" id="quote" aria-labelledby="quote-title" tabIndex={-1}>
+      <section ref={quoteRef} className="quote-panel relative z-45 bg-[#F6F7FB] text-[#1A1A2E] p-[calc(clamp(84px,10vw,112px)+env(safe-area-inset-top))_clamp(16px,5vw,64px)_calc(40px+env(safe-area-inset-bottom))]" id="quote" aria-labelledby="quote-title" tabIndex={-1}>
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF6B00]/10 border border-[#FF6B00]/20 mb-3">
           <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-pulse" aria-hidden="true" />
           <p className="quote-panel__eyebrow m-0 text-[0.72rem] font-bold tracking-[0.14em] uppercase text-[#A84300]">Your free quote</p>
@@ -358,7 +360,7 @@ export default function App() {
                 referrerPolicy="strict-origin-when-cross-origin"
               ></iframe>
             ) : (
-              <div className="quote-panel__frame flex flex-col w-full min-h-[260px] p-6 text-center items-center justify-center gap-3 bg-white text-[0.95rem] text-[#4A5568]">
+              <div className="quote-panel__frame flex flex-col w-full p-6 text-center items-center justify-center gap-3 bg-white text-[0.95rem] text-[#4A5568]">
                 <h3 className="text-xl font-bold text-[#1A1A2E]">Rather fill in a form?</h3>
                 <p className="max-w-[46ch]">Send your details through Sunrun’s quote form and Horace will reach out. Your electric bill is optional.</p>
                 <button type="button" onClick={() => setFormReady(true)} className="min-h-11 rounded-full bg-[#1A1A2E] px-6 py-3 font-semibold text-white hover:bg-[#262642] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066CC] focus-visible:ring-offset-2">Open the quote form</button>

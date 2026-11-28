@@ -147,6 +147,7 @@ const DISSOLVE_SCROLL = 0.75;
 
 interface ScrollWorldProps {
   config: Config;
+  hasFollowingContent?: boolean;
   onQuoteClick?: () => void;
   onNavigateBrands?: () => void;
 }
@@ -164,7 +165,7 @@ function followBrands(
   if (details) details.open = false;
 }
 
-export default function ScrollWorld({ config, onQuoteClick, onNavigateBrands }: ScrollWorldProps) {
+export default function ScrollWorld({ config, hasFollowingContent = false, onQuoteClick, onNavigateBrands }: ScrollWorldProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const copylayerRef = useRef<HTMLDivElement>(null);
@@ -565,7 +566,8 @@ export default function ScrollWorld({ config, onQuoteClick, onNavigateBrands }: 
     stateRef.current.totalW = off;
     
     if (trackRef.current) {
-      trackRef.current.style.height = (off * vh + vh) + 'px';
+      // A standalone world needs an extra viewport to reach its final frame.
+      trackRef.current.style.height = ((off + (hasFollowingContent ? 0 : 1)) * vh) + 'px';
     }
     
     if (preservePosition && prevTotal > 0) {
@@ -578,7 +580,7 @@ export default function ScrollWorld({ config, onQuoteClick, onNavigateBrands }: 
     }
     
     requestRead();
-  }, [requestRead]);
+  }, [hasFollowingContent, requestRead]);
 
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
