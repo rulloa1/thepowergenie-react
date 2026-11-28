@@ -1,3 +1,4 @@
+import SolarEnergyFlow from './SolarEnergyFlow';
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
 import { Config, Segment } from '../types';
 import { openAssistant } from '../lib/openAssistant';
@@ -1028,6 +1029,8 @@ export default function ScrollWorld({ config, onQuoteClick, onNavigateBrands }: 
                 {s.body}
               </p>
             )}
+
+            {s.energyFlow && <SolarEnergyFlow phase={s.energyFlow} active={activeIndex === i} />}
 
             {s.tags && s.tags.length > 0 && (
               <ul className="sw-copy__benefits max-md:hidden flex flex-wrap gap-2 mt-6 p-0 list-none" aria-label={`${s.title} benefits`}>
