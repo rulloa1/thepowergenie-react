@@ -297,7 +297,7 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
     setStatus(null);
     try {
       let devices = await navigator.mediaDevices.enumerateDevices();
-      if (!automatic && !devices.some((device) => device.kind === 'audioinput' && device.label)) {
+      if (!devices.some((device) => device.kind === 'audioinput' && device.label)) {
         const permission = await navigator.mediaDevices.getUserMedia({ audio: true });
         permission.getTracks().forEach((track) => track.stop());
         devices = await navigator.mediaDevices.enumerateDevices();
