@@ -2,6 +2,25 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
+test('the Vercel API rewrite forwards /api/bill-intake, and /bill stays out of search', () => {
+  const vercel = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
+    rewrites: { source: string; destination: string }[]
+    headers: { source: string; headers: { key: string; value: string }[] }[]
+  }
+
+  const rule = vercel.rewrites.find(item => item.destination === '/api/assistant?route=$1')
+  assert.ok(rule, 'expected the /api/* rewrite to the assistant function')
+  const matched = rule.source.match(/^\/api\/\((.*)\)$/)
+  assert.ok(matched, rule.source)
+  const routes = matched[1].split('|')
+  for (const route of ['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'visit', 'invite']) {
+    assert.ok(routes.includes(route), `${route} is forwarded to /api/assistant`)
+  }
+
+  const bill = vercel.headers.find(item => item.source === '/bill')
+  assert.deepEqual(bill?.headers, [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }])
+})
+
 test('the Vercel SPA rewrite serves /privacy and /terms', () => {
   const vercel = JSON.parse(readFileSync('vercel.json', 'utf8')) as {
     redirects: { source: string; destination: string; permanent: boolean }[]
