@@ -7,6 +7,7 @@ import { extractBill } from './extract.js'
 import { assertAllowedUpload, assertBillBytes, safeFileName, sniffMedia } from './files.js'
 import { assertSameOrigin, clientIp, honeypotTripped, HttpError, isRecord, json, readWebJson } from './http.js'
 import { saveLead } from './lead.js'
+import { saveBillIntake } from './billIntake.js'
 import { openReceipt, sealReceipt } from './receipt.js'
 import { enforceRateLimit } from './rate-limit.js'
 import { loadSlotRules } from './slot-rules.js'
@@ -81,6 +82,13 @@ export async function handleBill(request: Request): Promise<Response> {
     ? 'I could not read that automatically. You can type the details below, and Horace will still get the file.'
     : null
   return json({ fields, warning })
+}
+
+export async function handleBillIntake(request: Request): Promise<Response> {
+  guard(request, 'bill-intake', 8, TEN_MINUTES)
+  const body = await readWebJson(request, 8_000)
+  await saveBillIntake(body)
+  return json({ ok: true })
 }
 
 export async function handleSlots(request: Request): Promise<Response> {
@@ -230,7 +238,7 @@ export async function handleInvite(request: Request): Promise<Response> {
 
 
 /** One function serves every assistant route. The widget calls /api/assistant?route=. */
-const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'hub-access', 'video-studio'])
+const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'hub-access', 'video-studio'])
 
 function assistantRoute(url: URL): string {
   if (url.pathname === '/api/assistant') {
@@ -276,6 +284,7 @@ export async function handleApi(request: Request): Promise<Response> {
     if (pathname === '/api/lead' && request.method === 'POST') return await handleLead(request)
     if (pathname === '/api/slots' && request.method === 'GET') return await handleSlots(request)
     if (pathname === '/api/extract' && request.method === 'POST') return await handleExtract(request)
+    if (pathname === '/api/bill-intake' && request.method === 'POST') return await handleBillIntake(request)
     if (pathname === '/api/hub-bill' && request.method === 'POST') return await handleHubBill(request)
     if (pathname === '/api/visit' && request.method === 'POST') return await handleVisit(request)
     if (pathname === '/api/invite' && request.method === 'POST') return await handleInvite(request)
