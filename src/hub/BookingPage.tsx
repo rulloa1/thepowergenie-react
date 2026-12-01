@@ -198,7 +198,25 @@ export default function BookingPage() {
               </span>
             </div>
 
-            <div className="mt-8 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+            {referral.rep && (
+              <section aria-label="About The PowerGenie" className="mt-6 rounded-3xl border border-[#E2E8F0] bg-white p-5 sm:p-7">
+                <h2 className="m-0 text-xl font-extrabold">The PowerGenie</h2>
+                <p className="my-2 text-sm font-semibold">Horace Lawrence · Market Leader · Sunrun Solar &amp; Battery Storage</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  <a href="tel:+15102417007" className="font-semibold underline">510-241-7007</a>
+                  <a href="mailto:horace.lawrence@sunrun.com" className="font-semibold underline">horace.lawrence@sunrun.com</a>
+                </div>
+                <p className="mb-2 mt-4 text-sm leading-relaxed text-[#4A5568]">
+                  Eligible homeowners may qualify for a Sunrun solar subscription with zero upfront cost for equipment
+                  and installation. The subscription uses a monthly payment for service and does not require a solar equipment loan.
+                  Ask about battery backup, eligibility and how the agreement transfers if you sell your home.
+                  We’ll compare the estimated monthly costs with what you pay today.
+                </p>
+                <p className="mb-0 text-sm text-[#4A5568]">Referred by <strong>{referral.rep}</strong>.</p>
+              </section>
+            )}
+
+            <div className={cn("mt-8 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6", !referral.rep && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]")}>
               {/* Step 1: time */}
               <section aria-labelledby="pick-time" className="min-w-0 rounded-3xl border border-[#E2E8F0] bg-white p-5 shadow-[0_8px_30px_rgba(10,20,40,0.04)] sm:p-7">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-3">
