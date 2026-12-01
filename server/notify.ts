@@ -55,6 +55,7 @@ export async function sendCustomEmail(to: string, subject: string, text: string)
         subject,
         text,
       }),
+      signal: AbortSignal.timeout(12_000),
     })
     if (!res.ok) {
       // Resend explains refusals (unverified domain, bad key) in the body. No secrets in it.
@@ -85,6 +86,7 @@ export async function sendCustomSms(to: string, text: string): Promise<boolean> 
         'content-type': 'application/x-www-form-urlencoded',
       },
       body: new URLSearchParams({ To: cleanTo, From: from, Body: text }).toString(),
+      signal: AbortSignal.timeout(12_000),
     })
     if (!res.ok) {
       const detail = await res.text().catch(() => '')
@@ -95,6 +97,42 @@ export async function sendCustomSms(to: string, text: string): Promise<boolean> 
     console.error('sendCustomSms failed:', error instanceof Error ? error.name : 'unknown')
     return false
   }
+}
+
+export type BillUploadAlert = {
+  customerId: string
+  customerName: string | null
+  esiid: string
+  accountNumber: string
+  fileName: string
+}
+
+/**
+ * A /bill upload lands in Files with no dashboard session behind it, so the
+ * owner is told directly instead of finding the bill later. Both channels are
+ * optional and every failure is swallowed: the bill is already saved and the
+ * customer must not see an alert error.
+ */
+export async function notifyBillUpload(alert: BillUploadAlert): Promise<void> {
+  const env = notifyEnv()
+  const origin = siteOrigin(process.env.SITE_URL)
+  const customer = alert.customerName?.trim() || 'A customer'
+  const last4 = alert.esiid.slice(-4)
+  const customerUrl = `${origin}/dashboard?tab=leads&id=${encodeURIComponent(alert.customerId)}`
+  const text = [
+    'Bill uploaded from the shared /bill link.',
+    `Customer: ${customer} (ESI ID ending ${last4})`,
+    `Account number: ${alert.accountNumber}`,
+    `File: ${alert.fileName}`,
+    `Open the customer: ${customerUrl}`,
+  ].join('\n')
+  const subject = `New bill upload: ${customer} (ESI ending ${last4})`
+  const emails = splitList(env.notifyEmailTo).filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+  const phones = splitList(env.notifySmsTo).filter((phone) => /^\+[1-9]\d{7,14}$/.test(phone))
+  await Promise.allSettled([
+    ...emails.map((to) => sendCustomEmail(to, subject, text)),
+    ...phones.map((to) => sendCustomSms(to, text)),
+  ])
 }
 
 /** Sends real-time SMS and Email alert every time someone visits an information entry page. */

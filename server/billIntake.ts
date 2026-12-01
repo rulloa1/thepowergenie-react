@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { assertBillBytes, safeFileName } from './files.js'
 import { HttpError, honeypotTripped, isRecord } from './http.js'
+import { notifyBillUpload } from './notify.js'
 import { openReceipt } from './receipt.js'
 import { deleteObject, downloadObject, insertRow, moveObject, supabaseFetch } from './supabase.js'
 
@@ -15,15 +16,20 @@ import { deleteObject, downloadObject, insertRow, moveObject, supabaseFetch } fr
  *
  * A missing ESI ID is answered with a phone number, not a new lead, so a typo
  * cannot quietly create a duplicate customer.
+ *
+ * The upload is announced by SMS and email (notifyBillUpload): nobody is signed
+ * in when the file lands in Files, so the bill must not wait there unseen.
  */
 
 function digits(value: string): string {
   return value.replace(/\D/g, '')
 }
 
-async function findCustomerId(esiid: string): Promise<string | null> {
+type MatchedCustomer = { id: string; name: string | null }
+
+async function findCustomer(esiid: string): Promise<MatchedCustomer | null> {
   const params = new URLSearchParams()
-  params.set('select', 'id')
+  params.set('select', 'id,customer_name')
   params.set('esiid', `eq.${esiid}`)
   params.set('order', 'created_at.desc')
   params.set('limit', '1')
@@ -32,9 +38,11 @@ async function findCustomerId(esiid: string): Promise<string | null> {
     console.error('bill_intake_lookup_failed', response.status)
     throw new HttpError(502, 'We could not check that ESI ID just now. Please try again.')
   }
-  const rows = (await response.json()) as Array<{ id?: unknown }>
+  const rows = (await response.json()) as Array<{ id?: unknown; customer_name?: unknown }>
   const id = rows[0]?.id
-  return typeof id === 'string' && id ? id : null
+  if (typeof id !== 'string' || !id) return null
+  const name = rows[0]?.customer_name
+  return { id, name: typeof name === 'string' ? name : null }
 }
 
 async function patchCustomer(customerId: string, patch: Record<string, unknown>): Promise<void> {
@@ -43,9 +51,15 @@ async function patchCustomer(customerId: string, patch: Record<string, unknown>)
     headers: { 'content-type': 'application/json', prefer: 'return=minimal' },
     body: JSON.stringify(patch),
   })
-  if (!response.ok) {
-    console.error('bill_intake_patch_failed', response.status)
-    throw new HttpError(502, 'The bill was saved but we could not update the file. Please call Horace.')
+  if (!response.ok) console.error('bill_intake_patch_failed', response.status)
+}
+
+/** The file row is the record that matters. These follow-up writes must not turn a saved bill into an error the customer retries. */
+async function bestEffort(step: string, run: () => Promise<unknown>): Promise<void> {
+  try {
+    await run()
+  } catch (error) {
+    console.error(`bill_intake_${step}_failed`, error instanceof Error ? error.name : 'unknown')
   }
 }
 
@@ -73,8 +87,8 @@ export async function saveBillIntake(body: unknown, now = new Date()): Promise<'
   const bytes = await downloadObject(receipt.path)
   const mimeType = assertBillBytes(bytes, receipt.mimeType)
 
-  const customerId = await findCustomerId(esiid)
-  if (!customerId) {
+  const customer = await findCustomer(esiid)
+  if (!customer) {
     await deleteObject(receipt.path)
     throw new HttpError(
       404,
@@ -82,6 +96,7 @@ export async function saveBillIntake(body: unknown, now = new Date()): Promise<'
     )
   }
 
+  const customerId = customer.id
   const fileName = safeFileName(receipt.fileName, mimeType)
   const fileId = randomUUID()
   const finalPath = `customers/${customerId}/light_bill/${fileId}-${fileName}`
@@ -100,15 +115,26 @@ export async function saveBillIntake(body: unknown, now = new Date()): Promise<'
     storage_path: finalPath,
     created_at: createdAt,
   })
-  await patchCustomer(customerId, { account_number: accountNumber, updated_at: createdAt })
-  await insertRow('powergenie_activity', {
-    id: randomUUID(),
-    customer_id: customerId,
-    actor_id: null,
-    actor_name: 'Shared bill link',
-    type: 'bill_upload',
-    message: `Customer uploaded a light bill from the shared link. Account number: ${accountNumber}. File: ${fileName}.`,
-    created_at: createdAt,
+  await bestEffort('account_number', () =>
+    patchCustomer(customerId, { account_number: accountNumber, updated_at: createdAt }),
+  )
+  await bestEffort('activity', () =>
+    insertRow('powergenie_activity', {
+      id: randomUUID(),
+      customer_id: customerId,
+      actor_id: null,
+      actor_name: 'Shared bill link',
+      type: 'bill_upload',
+      message: `Customer uploaded a light bill from the shared link. Account number: ${accountNumber}. File: ${fileName}.`,
+      created_at: createdAt,
+    }),
+  )
+  await notifyBillUpload({
+    customerId,
+    customerName: customer.name,
+    esiid,
+    accountNumber,
+    fileName,
   })
 
   return 'sent'
