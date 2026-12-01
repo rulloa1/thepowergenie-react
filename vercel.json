@@ -32,7 +32,7 @@
       "destination": "/video-studio.html"
     },
     {
-      "source": "/api/(chat|uploads|bill|lead|slots|visit|invite)",
+      "source": "/api/(chat|uploads|bill-intake|bill|lead|slots|visit|invite)",
       "destination": "/api/assistant?route=$1"
     },
     {
