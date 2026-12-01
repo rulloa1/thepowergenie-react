@@ -5,6 +5,7 @@ import type { Lead } from './useLeadFeed';
 import { ownerEmailLabel } from './ownerEmailLabel';
 import { formatDateTime } from './time';
 import { referralFromNote } from './bookingReferral';
+import ReferralPayout from './ReferralPayout';
 import ReferralCredit from './ReferralCredit';
 import { Button, cn } from './ui';
 
@@ -200,6 +201,9 @@ export default function IntakeDesk({ leads, openLead }: { leads: Lead[]; openLea
             />
           </label>
         </div>
+        {rep.trim() && state.length !== 1 && (
+          <ReferralPayout key={JSON.stringify([rep.trim().toLowerCase(), state])} referralKey={rep.trim().toLowerCase()} state={state} />
+        )}
         <div className="mt-2.5 flex flex-col sm:flex-row gap-2">
           <input
             className="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3 py-1.5 text-xs font-mono text-slate-300 select-all"
