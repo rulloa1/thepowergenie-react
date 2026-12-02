@@ -48,10 +48,10 @@ import {
 
 /**
  * The Powerwall-charging and Powerwall-to-EV scenes. Their clips come from
- * scripts/fetch-garage-scenes.sh; keep this false until those files are committed,
- * or the two scenes render empty.
+ * scripts/fetch-garage-scenes.sh (committed). Set false to drop both scenes
+ * and restore the original battery scene.
  */
-const GARAGE_SCENES_READY = false;
+const GARAGE_SCENES_READY = true;
 const GARAGE_IDS = new Set(['charging', 'ev']);
 
 const config: Config = {
