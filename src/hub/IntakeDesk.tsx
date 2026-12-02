@@ -39,7 +39,8 @@ export default function IntakeDesk({ leads, openLead }: { leads: Lead[]; openLea
   const sources = [...new Set(rows.map(row => row.rep))].sort();
   const group = rows.filter(row => (!source || source === row.rep) && (!territory || territory === row.state));
   const list = group.filter(({missing}) => filter === 'missing' ? missing.length > 0 : !missing.length);
-  const link = new URL('/book', window.location.origin);
+  // Referral links open the full homepage with the booking form embedded, tagged with the referrer.
+  const link = new URL('/', window.location.origin);
   if (rep.trim()) link.searchParams.set('ref', rep.trim());
   if (state.length === 2) link.searchParams.set('state', state);
 
@@ -178,7 +179,7 @@ export default function IntakeDesk({ leads, openLead }: { leads: Lead[]; openLea
 
       <details className="mt-4 border-t border-slate-800/80 pt-3">
         <summary className="cursor-pointer text-xs font-bold text-slate-300 hover:text-white transition-colors">
-          Create a rep booking link
+          Create a referral link
         </summary>
         <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
           <label className="grid gap-1 text-[11px] font-semibold text-slate-400">
@@ -207,7 +208,7 @@ export default function IntakeDesk({ leads, openLead }: { leads: Lead[]; openLea
         <div className="mt-2.5 flex flex-col sm:flex-row gap-2">
           <input
             className="flex-1 rounded-xl border border-slate-700/80 bg-slate-950/80 px-3 py-1.5 text-xs font-mono text-slate-300 select-all"
-            aria-label="Referral booking link"
+            aria-label="Referral link"
             readOnly
             value={link.href}
             onFocus={e => e.target.select()}
@@ -220,7 +221,7 @@ export default function IntakeDesk({ leads, openLead }: { leads: Lead[]; openLea
                 await navigator.clipboard.writeText(link.href);
                 setCopied(true);
               } catch {
-                window.prompt('Copy your booking link', link.href);
+                window.prompt('Copy your referral link', link.href);
               }
             }}
             className="min-h-[38px] px-3.5 text-xs font-bold rounded-xl border border-slate-700 bg-slate-800/90 text-white hover:bg-slate-700 flex items-center justify-center gap-1.5 shrink-0"

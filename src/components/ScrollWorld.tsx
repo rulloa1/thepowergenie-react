@@ -1,6 +1,6 @@
 import SolarEnergyFlow from './SolarEnergyFlow';
-import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from 'react';
-import { Config, Segment } from '../types';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { Config, Section, Segment } from '../types';
 import { openAssistant } from '../lib/openAssistant';
 import { lockPageScroll } from '../lib/scrollLock';
 import { preservedScrollTop } from '../lib/scrollPosition';
@@ -145,8 +145,17 @@ export function stageOpacity(y: number, i: number, segs: StageSpan[], imageFade:
 /** Screens of scroll for a dissolve between two scenes with no transition clip. */
 const DISSOLVE_SCROLL = 0.75;
 
+/** Display text for one section, swapped per language without rebuilding the video segments. */
+export type SectionText = Partial<Pick<Section, 'label' | 'eyebrow' | 'title' | 'body' | 'tags' | 'cta'>>;
+
 interface ScrollWorldProps {
   config: Config;
+  /** Per-section text keyed by section id (translations, location-aware headlines). */
+  text?: Record<string, SectionText>;
+  hint?: string;
+  ctaLabel?: string;
+  /** Extra controls at the right end of the top bar (e.g. the language picker). */
+  topbarExtra?: React.ReactNode;
   hasFollowingContent?: boolean;
   onQuoteClick?: () => void;
   onNavigateBrands?: () => void;
@@ -165,7 +174,12 @@ function followBrands(
   if (details) details.open = false;
 }
 
-export default function ScrollWorld({ config, hasFollowingContent = false, onQuoteClick, onNavigateBrands }: ScrollWorldProps) {
+export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra, hasFollowingContent = false, onQuoteClick, onNavigateBrands }: ScrollWorldProps) {
+  // Text only: the effects keep reading config.sections, so a language switch never reloads clips.
+  const shown = useMemo(
+    () => config.sections.map((section) => ({ ...section, ...(text?.[section.id] ?? {}) })),
+    [config.sections, text],
+  );
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const copylayerRef = useRef<HTMLDivElement>(null);
@@ -860,8 +874,8 @@ export default function ScrollWorld({ config, hasFollowingContent = false, onQuo
           {config.nav !== false && (
             <>
               {/* Desktop Nav */}
-              <nav className="sw-nav hidden xl:flex shrink-0 gap-1 p-1.5 bg-[color-mix(in_srgb,#fff_55%,transparent)] backdrop-blur-[10px] border border-[color-mix(in_srgb,var(--sw-accent)_16%,transparent)] rounded-full" aria-label="Main navigation">
-                {config.sections.map((s, i) => (
+              <nav className="sw-nav hidden min-[1600px]:flex shrink-0 gap-1 p-1.5 bg-[color-mix(in_srgb,#fff_55%,transparent)] backdrop-blur-[10px] border border-[color-mix(in_srgb,var(--sw-accent)_16%,transparent)] rounded-full" aria-label="Main navigation">
+                {shown.map((s, i) => (
                   <button
                     key={s.id}
                     onClick={() => jumpTo(i)}
@@ -885,7 +899,7 @@ export default function ScrollWorld({ config, hasFollowingContent = false, onQuo
               </nav>
 
               {/* Mobile Menu */}
-              <details ref={menuRef} className="sw-mobile-menu xl:hidden group">
+              <details ref={menuRef} className="sw-mobile-menu min-[1600px]:hidden group">
                 <summary className="list-none cursor-pointer flex items-center justify-center w-11 h-11 bg-[color-mix(in_srgb,#fff_55%,transparent)] backdrop-blur-[10px] border border-[color-mix(in_srgb,var(--sw-accent)_16%,transparent)] rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent)]" aria-label="Open navigation menu">
                   <div className="relative w-5 h-4">
                     <span className="absolute top-0 left-0 w-full h-0.5 bg-[var(--sw-ink)] rounded-full group-open:rotate-45 group-open:top-2 transition-all duration-300"></span>
@@ -894,7 +908,7 @@ export default function ScrollWorld({ config, hasFollowingContent = false, onQuo
                   </div>
                 </summary>
                 <nav className="fixed top-[74px] right-4 w-52 py-2 bg-white rounded-2xl shadow-xl border border-[rgba(0,0,0,0.05)] overflow-hidden" aria-label="Mobile navigation">
-                  {config.sections.map((s, i) => (
+                  {shown.map((s, i) => (
                     <button
                       key={s.id}
                       onClick={(e) => {
@@ -922,9 +936,10 @@ export default function ScrollWorld({ config, hasFollowingContent = false, onQuo
             </>
           )}
 
+          {topbarExtra}
           {config.cta && (
             <a href={config.cta.href || '#'} className="sw-topcta hidden sm:inline-flex items-center justify-center no-underline font-semibold text-[0.9rem] text-white bg-[var(--sw-ink)] hover:bg-[#262642] px-5 py-2.5 rounded-full whitespace-nowrap shadow-[0_4px_14px_rgba(26,26,46,0.2)] hover:shadow-[0_6px_18px_rgba(26,26,46,0.3)] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent)] focus-visible:ring-offset-2">
-              {config.cta.label}
+              {ctaLabel ?? config.cta.label}
             </a>
           )}
         </div>
@@ -984,7 +999,7 @@ export default function ScrollWorld({ config, hasFollowingContent = false, onQuo
         <div className="absolute inset-0 w-[min(58vw,800px)] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--sw-bg)_94%,transparent)_0%,color-mix(in_srgb,var(--sw-bg)_86%,transparent)_40%,color-mix(in_srgb,var(--sw-bg)_50%,transparent)_72%,transparent_100%)] md:block hidden" />
         <div className="absolute inset-0 w-full h-[46%] top-auto bottom-0 bg-[linear-gradient(0deg,var(--sw-bg)_45%,color-mix(in_srgb,var(--sw-bg)_80%,transparent)_70%,transparent_100%)] md:hidden" />
         
-        {config.sections.map((s, i) => (
+        {shown.map((s, i) => (
           <article
             key={s.id}
             id={s.id}
@@ -1064,7 +1079,7 @@ export default function ScrollWorld({ config, hasFollowingContent = false, onQuo
       {/* Progress Rail (Side Dots) */}
       <nav className="sw-route max-md:hidden fixed right-[clamp(14px,2.4vw,30px)] top-1/2 z-40 -translate-y-1/2 flex flex-col gap-[22px] p-[18px_10px] max-md:right-1.5 max-md:gap-4" aria-label="Journey progress">
         <div className="absolute left-1/2 top-[22px] bottom-[22px] w-[2px] -translate-x-1/2 bg-[var(--sw-accent)] opacity-28" />
-        {config.sections.map((s, i) => (
+        {shown.map((s, i) => (
           <button
             key={s.id}
             onClick={() => jumpTo(i)}
@@ -1098,7 +1113,7 @@ export default function ScrollWorld({ config, hasFollowingContent = false, onQuo
 
       {/* Hint */}
       <div ref={hintRef} className="sw-hint hidden md:flex fixed left-1/2 bottom-[26px] z-30 -translate-x-1/2 flex flex-col items-center gap-2.5 text-[0.76rem] tracking-[0.14em] uppercase text-[var(--sw-ink-soft)] transition-opacity duration-300 max-md:bottom-[calc(84px+env(safe-area-inset-bottom))]">
-        <span className="hint-text">{config.hint || 'scroll'}</span>
+        <span className="hint-text">{hint ?? config.hint ?? 'scroll'}</span>
         <i className="w-[22px] h-[34px] rounded-[12px] border-2 border-[color-mix(in_srgb,var(--sw-ink)_28%,transparent)] relative after:content-[''] after:absolute after:left-1/2 after:top-[7px] after:w-1 after:h-[7px] after:rounded-[2px] after:bg-[var(--sw-accent)] after:-translate-x-1/2 after:animate-[sw-wheel_1.7s_ease-in-out_infinite]" />
       </div>
 
