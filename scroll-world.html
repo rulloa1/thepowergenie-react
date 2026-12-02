@@ -137,6 +137,32 @@
       color: #f6b24a;
       transform: translateY(-2px);
     }
+
+    .sunrun-banner__links {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .sunrun-banner a:focus-visible,
+    .exit-hub-btn:focus-visible {
+      outline: 2px solid #f6b24a;
+      outline-offset: 3px;
+    }
+
+    /* Phones: keep the bar to one line, drop the secondary links */
+    @media (max-width: 860px) {
+      .sunrun-banner { font-size: 0.7rem; }
+      .sunrun-banner__rep,
+      .sunrun-banner__links .sunrun-banner__opt { display: none; }
+      .exit-hub-btn { bottom: 16px; right: 16px; padding: 8px 14px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sw-btn--primary:hover,
+      .sw-btn--ghost:hover,
+      .exit-hub-btn:hover { transform: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -144,14 +170,14 @@
   <header class="sunrun-banner">
     <div>
       <span style="color:#ffffff; font-weight:700;">POWER GENIE</span>
-      <span style="opacity:0.75;"> · Sunrun Team Lead: Horace Lawrence</span>
+      <span class="sunrun-banner__rep" style="opacity:0.75;"> · Sunrun Team Lead: Horace Lawrence</span>
     </div>
-    <div style="display:flex; gap:16px; align-items:center;">
-      <a href="index.html">← Power Genie Hub</a>
-      <a href="celebrity-solar.html">💎 Celebrity</a>
-      <a href="hip-hop-solar.html">🎧 Hip-Hop</a>
+    <nav class="sunrun-banner__links" aria-label="Power Genie">
+      <a href="index.html">← Hub</a>
+      <a class="sunrun-banner__opt" href="celebrity-solar.html">💎 Celebrity</a>
+      <a class="sunrun-banner__opt" href="hip-hop-solar.html">🎧 Hip-Hop</a>
       <a href="https://sunrun.my.salesforce-sites.com/purl/?srep=/powergenie" target="_blank" rel="noopener noreferrer">Sunrun Lead Portal →</a>
-    </div>
+    </nav>
   </header>
 
   <div id="top"></div>
@@ -180,6 +206,7 @@
           label: '01 · Solar Roof',
           still: 'assets/powergenie-hero.jpg',
           clip: 'assets/vid/generation.mp4',
+          clipMobile: 'assets/vid/mobile/generation.mp4',
           accent: '#f6b24a',
           scroll: 1.6,
           linger: 0.45,
@@ -195,6 +222,7 @@
           label: '02 · Blackout Defense',
           still: 'assets/powered-reveal.jpg',
           clip: 'assets/vid/battery.mp4',
+          clipMobile: 'assets/vid/mobile/battery.mp4',
           accent: '#10b981',
           scroll: 1.6,
           linger: 0.45,
@@ -210,6 +238,7 @@
           label: '03 · Advisory & Hub',
           still: 'assets/powergenie-consultation.jpg',
           clip: 'assets/vid/consultation.mp4',
+          clipMobile: 'assets/vid/mobile/consultation.mp4',
           accent: '#38bdf8',
           scroll: 1.8,
           linger: 0.5,

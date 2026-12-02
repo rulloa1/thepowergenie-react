@@ -35,7 +35,8 @@ export function availableBookingSlot(state: LoadState, slots: Slot[], selected: 
   return slots.find((candidate) => candidate.start === selected.start && candidate.end === selected.end) ?? null;
 }
 
-export default function BookingPage() {
+/** `embedded`: rendered inside the homepage quote panel for referral links (no page chrome). */
+export default function BookingPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [state, setState] = useState<LoadState>(supabase ? 'loading' : 'not_configured');
   const [supportsReferralFields, setSupportsReferralFields] = useState(false);
   const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
@@ -52,7 +53,10 @@ export default function BookingPage() {
   const preparationRef = useRef<HTMLDetailsElement>(null);
   const pickerRef = useRef<SlotPickerHandle>(null);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
+    if (embedded) return;
     document.title = 'Book a Free Solar Consultation — The Power Genie';
     trackInfoPageVisit('/book Consultation & Light Bill Intake');
   }, []);
@@ -142,13 +146,14 @@ export default function BookingPage() {
     setReceipt(data);
     setMeterStatus(data?.meterStatus ?? null);
     setBooked(bookingSlot);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (embedded) rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   if (state === 'not_configured') return <NotConfigured what="Online booking" />;
 
-  return (    <div className="book-page min-h-screen bg-gradient-to-b from-[#F8FAFC] via-[#F8FAFC] to-[#F1F5F9] text-[#1A1A2E]">
-      <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white/90 shadow-[0_1px_8px_rgba(0,0,0,0.02)] backdrop-blur-md">
+  return (    <div ref={rootRef} className={cn('book-page text-[#1A1A2E]', embedded ? 'scroll-mt-24 rounded-[22px] bg-[#F8FAFC]' : 'min-h-screen bg-gradient-to-b from-[#F8FAFC] via-[#F8FAFC] to-[#F1F5F9]')}>
+      {!embedded && <header className="sticky top-0 z-20 border-b border-[#E2E8F0] bg-white/90 shadow-[0_1px_8px_rgba(0,0,0,0.02)] backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
           <a href="/" aria-label="The Power Genie home" className="transition hover:opacity-90">
             <BrandMark />
@@ -162,9 +167,9 @@ export default function BookingPage() {
             <span className="sm:hidden">Call</span>
           </a>
         </div>
-      </header>
+      </header>}
 
-      <main className="mx-auto min-w-0 max-w-5xl px-4 pb-24 pt-8 sm:px-6 sm:pt-12">
+      <main className={cn('mx-auto min-w-0 max-w-5xl px-4 sm:px-6', embedded ? 'pb-8 pt-6 sm:pt-8' : 'pb-24 pt-8 sm:pt-12')}>
         {booked ? (
           <Confirmation receipt={receipt} slot={booked} hadBill={!!bill} meterStatus={meterStatus} />
         ) : (

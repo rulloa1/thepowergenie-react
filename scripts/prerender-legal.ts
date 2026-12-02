@@ -132,7 +132,7 @@ writeFileSync(join(dist, 'terms.html'), termsHtml)
 console.log('prerendered dist/privacy.html and dist/terms.html')
 
 // Prerender standalone launch pages into dist and dist/launch
-const launchPages = ['gas-genie.html', 'celebrity-solar.html', 'hip-hop-solar.html', 'sport-and-solar.html'];
+const launchPages = ['gas-genie.html', 'celebrity-solar.html', 'hip-hop-solar.html', 'sport-and-solar.html', 'scroll-world.html'];
 const launchDir = join(dist, 'launch');
 if (!existsSync(launchDir)) mkdirSync(launchDir, { recursive: true });
 

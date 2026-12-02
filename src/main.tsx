@@ -7,6 +7,7 @@ import { legacyNodeRedirect, normalizePath, roomInviteFromPath, showMarketingAss
 import PrivacyPage from './pages/PrivacyPage'
 import TermsPage from './pages/TermsPage'
 import { Analytics } from '@vercel/analytics/react'
+import { LanguageProvider } from './i18n'
 import './index.css'
 
 // Referral Hub (Supabase Edge Functions) is the public /book and /dashboard.
@@ -35,9 +36,11 @@ if (legacyTarget) {
 
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
+      <LanguageProvider>
       <Suspense fallback={null}>{page}</Suspense>
       {showRouterLegalFooter(path) ? <LegalFooter /> : null}
       {showMarketingAssistant(sitePage(path)) ? <PowerGenieAssistant /> : null}
+      </LanguageProvider>
       <Analytics />
     </React.StrictMode>,
   )
