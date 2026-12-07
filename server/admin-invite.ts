@@ -1,71 +1,66 @@
+import { randomBytes } from 'node:crypto'
 import { supabaseConfig, supabaseFetch } from './supabase.js'
 import { sendCustomEmail, sendCustomSms } from './notify.js'
+
+/** A fresh random password per invite. Never a shared default. */
+function randomPassword(): string {
+  return `Pg-${randomBytes(18).toString('base64url')}`
+}
 
 export async function inviteDashboardMember(input: {
   email: string
   phone?: string
   name: string
   temporaryPassword?: string
+  /** Omit to keep an existing member's role (new members get 'admin'). */
   role?: 'admin' | 'owner'
 }): Promise<{ ok: boolean; message: string; emailSent: boolean; smsSent: boolean }> {
   const email = input.email.trim().toLowerCase()
-  const role = input.role || 'admin'
   const name = input.name.trim() || 'Team Member'
-  const password = input.temporaryPassword || 'Genie#Solar9482!'
   const phone = input.phone?.trim()
+  const failed = (message: string) => ({ ok: false, message, emailSent: false, smsSent: false })
 
-  // 1. Ensure allowlist has entry
-  try {
-    const { url, key } = supabaseConfig()
-    await supabaseFetch('/rest/v1/hub_allowlist', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        prefer: 'resolution=merge-duplicates,return=minimal',
-      },
-      body: JSON.stringify([{ email, role, full_name: name }]),
-    })
-
-    // 2. Ensure user exists in auth.users via Supabase Admin API
-    const userRes = await fetch(`${url}/auth/v1/admin/users`, {
-      method: 'POST',
-      headers: {
-        apikey: key,
-        authorization: `Bearer ${key}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        email,
-        password,
-        email_confirm: true,
-        user_metadata: { full_name: name },
-      }),
-    })
-
-    if (userRes.status === 422) {
-      // User exists: update password
-      const listRes = await fetch(`${url}/auth/v1/admin/users?page=1&per_page=100`, {
-        headers: { apikey: key, authorization: `Bearer ${key}` },
-      })
-      if (listRes.ok) {
-        const listData = (await listRes.json()) as { users?: Array<{ id: string; email: string }> }
-        const existing = listData.users?.find((u) => u.email?.toLowerCase() === email)
-        if (existing?.id) {
-          await fetch(`${url}/auth/v1/admin/users/${existing.id}`, {
-            method: 'PUT',
-            headers: {
-              apikey: key,
-              authorization: `Bearer ${key}`,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify({ password, email_confirm: true }),
-          })
-        }
-      }
-    }
-  } catch (err) {
-    console.error('Supabase user creation failed:', err)
+  // 1. Ensure allowlist has entry. Without an explicit role, an existing row
+  // (and its role) is left untouched; a new row starts as admin.
+  const { url, key } = supabaseConfig()
+  const allowRes = await supabaseFetch('/rest/v1/hub_allowlist', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      prefer: `${input.role ? 'resolution=merge-duplicates' : 'resolution=ignore-duplicates'},return=minimal`,
+    },
+    body: JSON.stringify([{ email, role: input.role || 'admin', full_name: name }]),
+  })
+  if (!allowRes.ok) {
+    console.error('invite_allowlist_failed', allowRes.status)
+    return failed('Could not add this email to the dashboard allowlist.')
   }
+
+  // 2. Create the auth user. An existing user keeps their current password:
+  // a re-invite must not reset someone's credentials.
+  const password = input.temporaryPassword || randomPassword()
+  const userRes = await fetch(`${url}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      authorization: `Bearer ${key}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { full_name: name },
+    }),
+  })
+  const existingUser = userRes.status === 422
+  if (!userRes.ok && !existingUser) {
+    console.error('invite_user_create_failed', userRes.status)
+    return failed('Could not create the dashboard login.')
+  }
+  const passwordLine = existingUser
+    ? 'Password: use your existing password (or "Forgot password" on the sign-in page)'
+    : `Temporary Password: ${password}`
 
   // 3. Send Email notification
   const emailSubject = 'Your Power Genie Referral Hub Access & Login Info'
@@ -76,7 +71,7 @@ You have been granted access to The Power Genie Referral Hub dashboard.
 Here is your login info:
 • Dashboard: https://thepowergenie.theroyeffect.com/dashboard
 • Login Email: ${email}
-• Temporary Password: ${password}
+• ${passwordLine}
 
 Please log in to review customer leads, appointments, and smart meter historical electric data.
 
@@ -92,7 +87,7 @@ The Power Genie Team`
     const smsBody = `Power Genie: Hi ${name}, your dashboard login is ready!
 URL: https://thepowergenie.theroyeffect.com/dashboard
 Email: ${email}
-Temp Password: ${password}`
+${passwordLine}`
     smsSent = await sendCustomSms(cleanPhone, smsBody)
   }
 

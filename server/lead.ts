@@ -37,8 +37,9 @@ import { pauseSequenceOnBooking } from './sequence.js'
  *   `customers/{customerId}/light_bill/{fileId}-{fileName}`. No public URL.
  * - Primary keys are text. Website rows use the client request id so a
  *   double-click does not create a second lead.
- * - Slot holds read `appointment_date` and booked `hub_appointments`. The
- *   schema has no unique constraint on `appointment_date`. A hub appointment
+ * - Slot holds read `appointment_date` and booked `hub_appointments`. A unique
+ *   index on `appointment_date` stops two concurrent bookings of one slot
+ *   (migration 20261207000000_unique_consult_slot). A hub appointment
  *   that overlaps this consult's window blocks it.
  */
 
@@ -334,6 +335,14 @@ export async function saveLead(body: unknown, now = new Date()): Promise<Confirm
     prepared.file.size_bytes = await placeBill(prepared.pendingPath, prepared.finalPath, String(prepared.file.mime_type))
   }
   const customerWrite = await insertRow('powergenie_customers', prepared.customer)
+  if (customerWrite === 'exists') {
+    // 409 is either a repeat of this request (same id) or the unique slot index
+    // rejecting a concurrent booking by someone else.
+    const current = await takenAppointments(today, to)
+    if (current.get(slotStart) !== prepared.customer.id) {
+      throw new HttpError(409, 'That time was just taken. Please pick another.')
+    }
+  }
   if (prepared.file) await insertRow('powergenie_files', prepared.file)
   await insertRow('powergenie_activity', prepared.activity)
   if (customerWrite === 'created') {
