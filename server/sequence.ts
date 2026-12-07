@@ -9,6 +9,15 @@ import { supabaseFetch } from './supabase.js';
 
 const SITE_URL = process.env.SITE_URL || 'https://thepowergenie.theroyeffect.com';
 
+/** Fails the request when a Supabase call did not succeed. */
+function assertOk(response: Response, message: string): Response {
+  if (!response.ok) {
+    console.error('sequence_db_failed', response.status);
+    throw new HttpError(502, message);
+  }
+  return response;
+}
+
 /** Get sequence status for a lead. */
 export async function handleSequenceStatus(request: Request): Promise<Response> {
   await requireHubMember(request);
@@ -48,9 +57,9 @@ export async function handleSequenceStart(request: Request): Promise<Response> {
   }
 
   // Check if sequence exists
-  const checkRes = await supabaseFetch(
+  const checkRes = assertOk(await supabaseFetch(
     `/rest/v1/hub_sequences?lead_id=eq.${leadId}&select=id,status`
-  );
+  ), 'Could not check the sequence.');
   const existing = ((await checkRes.json()) as Array<{ id: string; status: string }>)[0];
 
   if (existing?.status === 'active') {
@@ -61,9 +70,9 @@ export async function handleSequenceStart(request: Request): Promise<Response> {
   }
 
   // Get first template delay
-  const templateRes = await supabaseFetch(
+  const templateRes = assertOk(await supabaseFetch(
     `/rest/v1/hub_sequence_templates?step=eq.0&is_active=eq.true&select=delay_hours`
-  );
+  ), 'Could not load the sequence templates.');
   const templates = (await templateRes.json()) as Array<{ delay_hours: number }>;
   const delayHours = templates[0]?.delay_hours ?? 1;
 
@@ -72,7 +81,7 @@ export async function handleSequenceStart(request: Request): Promise<Response> {
 
   if (existing) {
     // Update existing
-    await supabaseFetch(`/rest/v1/hub_sequences?id=eq.${existing.id}`, {
+    const updateRes = await supabaseFetch(`/rest/v1/hub_sequences?id=eq.${existing.id}`, {
       method: 'PATCH',
       headers: { 'content-type': 'application/json', prefer: 'return=minimal' },
       body: JSON.stringify({
@@ -82,9 +91,10 @@ export async function handleSequenceStart(request: Request): Promise<Response> {
         started_at: now,
       }),
     });
+    assertOk(updateRes, 'Could not start the sequence.');
   } else {
     // Insert new
-    await supabaseFetch('/rest/v1/hub_sequences', {
+    const insertRes = await supabaseFetch('/rest/v1/hub_sequences', {
       method: 'POST',
       headers: { 'content-type': 'application/json', prefer: 'return=minimal' },
       body: JSON.stringify({
@@ -95,6 +105,9 @@ export async function handleSequenceStart(request: Request): Promise<Response> {
         started_at: now,
       }),
     });
+    // hub_sequences.lead_id is UNIQUE, so a concurrent start cannot add a second row.
+    if (insertRes.status === 409) return json({ ok: false, reason: 'already_exists' });
+    assertOk(insertRes, 'Could not start the sequence.');
   }
 
   return json({ ok: true });
@@ -141,9 +154,9 @@ export async function handleSequenceResume(request: Request): Promise<Response> 
   }
 
   // Get current step
-  const checkRes = await supabaseFetch(
+  const checkRes = assertOk(await supabaseFetch(
     `/rest/v1/hub_sequences?lead_id=eq.${leadId}&status=eq.paused&select=id,current_step`
-  );
+  ), 'Could not check the sequence.');
   const seq = ((await checkRes.json()) as Array<{ id: string; current_step: number }>)[0];
 
   if (!seq) {
@@ -153,11 +166,11 @@ export async function handleSequenceResume(request: Request): Promise<Response> 
   // Resume in 1 hour
   const nextSendAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
-  await supabaseFetch(`/rest/v1/hub_sequences?id=eq.${seq.id}`, {
+  assertOk(await supabaseFetch(`/rest/v1/hub_sequences?id=eq.${seq.id}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json', prefer: 'return=minimal' },
     body: JSON.stringify({ status: 'active', next_send_at: nextSendAt }),
-  });
+  }), 'Could not resume the sequence.');
 
   return json({ ok: true });
 }
@@ -213,6 +226,13 @@ export async function handleUnsubscribe(request: Request): Promise<Response> {
       }),
     }
   );
+  if (!response.ok) {
+    console.error('sequence_unsubscribe_failed', response.status);
+    return new Response(
+      '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Unsubscribe - Power Genie</title></head><body style="font-family:system-ui,sans-serif;max-width:400px;margin:60px auto;text-align:center"><h1>Something went wrong</h1><p>We could not process your unsubscribe. Please try the link again, or reply STOP to any text and we will remove you.</p></body></html>',
+      { status: 502, headers: { 'content-type': 'text/html; charset=utf-8' } },
+    );
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="en">

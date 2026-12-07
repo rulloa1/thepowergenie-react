@@ -254,6 +254,8 @@ ${interested}
 </html>`
 }
 
-export function renderMessagePage(title: string, body: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(title)}</title><style>${STYLE}</style></head><body><div class="wrap"><header class="top"><p class="brand">THE POWER GENIE</p><h1>${esc(title)}</h1></header><section><p style="margin:0">${esc(body)}</p></section></div></body></html>`
+/** With `postButton`, the page shows a button that POSTs back to the same URL. */
+export function renderMessagePage(title: string, body: string, postButton?: string): string {
+  const form = postButton ? `<form method="post" style="margin-top:16px"><button type="submit">${esc(postButton)}</button></form>` : ''
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${esc(title)}</title><style>${STYLE}</style></head><body><div class="wrap"><header class="top"><p class="brand">THE POWER GENIE</p><h1>${esc(title)}</h1></header><section><p style="margin:0">${esc(body)}</p>${form}</section></div></body></html>`
 }
