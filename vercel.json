@@ -36,6 +36,22 @@
       "destination": "/api/assistant?route=$1"
     },
     {
+      "source": "/api/tesla/(live|history)",
+      "destination": "/api/assistant?route=tesla/$1"
+    },
+    {
+      "source": "/api/sequence",
+      "destination": "/api/assistant?route=sequence"
+    },
+    {
+      "source": "/api/sequence/(start|pause|resume)",
+      "destination": "/api/assistant?route=sequence/$1"
+    },
+    {
+      "source": "/unsubscribe/:token",
+      "destination": "/api/assistant?route=unsubscribe&token=:token"
+    },
+    {
       "source": "/proposal/:token/interested",
       "destination": "/api/assistant?route=proposal&t=:token&action=interested"
     },

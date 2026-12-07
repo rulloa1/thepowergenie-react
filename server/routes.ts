@@ -5,7 +5,7 @@ import { EMPTY_BILL, type BillFields } from '../shared/types.js'
 import { streamAssistant, streamTextResponse } from './chat.js'
 import { extractBill } from './extract.js'
 import { assertAllowedUpload, assertBillBytes, safeFileName, sniffMedia } from './files.js'
-import { assertSameOrigin, clientIp, honeypotTripped, HttpError, isRecord, json, readWebJson } from './http.js'
+import { assertSameOrigin, clientIp, honeypotTripped, HttpError, isRecord, json, readWebJson, secretEqual } from './http.js'
 import { saveLead } from './lead.js'
 import { saveBillIntake } from './billIntake.js'
 import { openReceipt, sealReceipt } from './receipt.js'
@@ -206,6 +206,7 @@ function requestUrl(request: Request): URL {
 }
 
 export async function handleVisit(request: Request): Promise<Response> {
+  assertSameOrigin(request)
   const ip = clientIp(request)
   // Limit to 3 visit alerts per IP per 10 minutes so rapid navigation doesn't spam
   enforceRateLimit(`visit:${ip}`, 3, TEN_MINUTES)
@@ -216,13 +217,12 @@ export async function handleVisit(request: Request): Promise<Response> {
 }
 
 export async function handleInvite(request: Request): Promise<Response> {
-  const url = requestUrl(request)
-  const secret = process.env.EXTRACT_SHARED_SECRET?.trim()
   const header = request.headers.get('authorization') || ''
   const token = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
-  const adminKey = url.searchParams.get('admin_key')
-  const configuredAdminKey = process.env.ADMIN_INVITE_KEY?.trim()
-  const authorized = (secret && token === secret) || (configuredAdminKey && adminKey === configuredAdminKey)
+  // Header only: a key in the query string ends up in logs and history.
+  const authorized =
+    secretEqual(token, process.env.EXTRACT_SHARED_SECRET?.trim() || '') ||
+    secretEqual(token, process.env.ADMIN_INVITE_KEY?.trim() || '')
   if (!authorized) throw new HttpError(401, 'Unauthorized.')
   const body = await readWebJson(request, 8000)
   if (!isRecord(body) || typeof body.email !== 'string') throw new HttpError(400, 'Invalid request.')
@@ -231,14 +231,15 @@ export async function handleInvite(request: Request): Promise<Response> {
     phone: typeof body.phone === 'string' ? body.phone : undefined,
     name: typeof body.name === 'string' ? body.name : 'Team Member',
     temporaryPassword: typeof body.temporaryPassword === 'string' ? body.temporaryPassword : undefined,
-    role: body.role === 'owner' ? 'owner' : 'admin',
+    // Omitted role keeps an existing member's role instead of demoting an owner.
+    role: body.role === 'owner' || body.role === 'admin' ? body.role : undefined,
   })
-  return json(result)
+  return json(result, result.ok ? 200 : 502)
 }
 
 
 /** One function serves every assistant route. The widget calls /api/assistant?route=. */
-const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'hub-access', 'video-studio'])
+const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume'])
 
 function assistantRoute(url: URL): string {
   if (url.pathname === '/api/assistant') {
@@ -299,8 +300,9 @@ export async function handleApi(request: Request): Promise<Response> {
     if (pathname === '/api/sequence/pause' && request.method === 'POST') return await handleSequencePause(request)
     if (pathname === '/api/sequence/resume' && request.method === 'POST') return await handleSequenceResume(request)
     // Public unsubscribe (no auth)
-    if (url.pathname === '/unsubscribe' || url.pathname.startsWith('/unsubscribe/')) {
-      const token = url.pathname.split('/')[2] || url.searchParams.get('token')
+    const viaAssistant = url.pathname === '/api/assistant' && url.searchParams.get('route') === 'unsubscribe'
+    if (viaAssistant || url.pathname === '/unsubscribe' || url.pathname.startsWith('/unsubscribe/')) {
+      const token = viaAssistant ? url.searchParams.get('token') : url.pathname.split('/')[2] || url.searchParams.get('token')
       if (token) {
         const unsubUrl = new URL(request.url)
         unsubUrl.searchParams.set('token', token)
