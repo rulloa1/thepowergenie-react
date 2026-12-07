@@ -1,5 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
-import { assertSameOrigin, clientIp, HttpError, isRecord, json, readWebJson } from '../http.js'
+import { assertSameOrigin, clientIp, HttpError, isRecord, json, readWebJson, secretEqual } from '../http.js'
 import { requireHubMember, type HubMember } from '../hub-member.js'
 import { enforceRateLimit } from '../rate-limit.js'
 import { deleteRows, patchRows, selectOne } from './db.js'
@@ -50,13 +49,6 @@ function html(body: string, status = 200): Response {
   })
 }
 
-function secretEqual(provided: string, expected: string): boolean {
-  if (!provided || !expected) return false
-  const left = createHash('sha256').update(provided).digest()
-  const right = createHash('sha256').update(expected).digest()
-  return timingSafeEqual(left, right)
-}
-
 function cronAuthorized(request: Request): boolean {
   const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '').trim()
   return secretEqual(token, (process.env.WORKFLOW_CRON_SECRET || '').trim()) || secretEqual(token, (process.env.CRON_SECRET || '').trim())
@@ -81,7 +73,12 @@ function imageUrl(token: string, base = ''): string {
 export async function handleWorkflow(request: Request, url: URL): Promise<Response> {
   const action = url.searchParams.get('action') || ''
 
+  // GET only shows a confirm button: email link scanners open every link with GET.
   if (action === 'unsubscribe' && request.method === 'GET') {
+    return html(renderMessagePage('Unsubscribe', 'Press the button below to stop emails and texts about your solar estimate.', 'Unsubscribe'))
+  }
+
+  if (action === 'unsubscribe' && request.method === 'POST') {
     enforceRateLimit(`wf-unsub:${clientIp(request)}`, 20, TEN_MINUTES)
     const done = await unsubscribe(url.searchParams.get('t') || '')
     return html(done

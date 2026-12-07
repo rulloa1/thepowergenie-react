@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+
 export class HttpError extends Error {
   status: number
 
@@ -79,4 +81,12 @@ export async function readWebJson(request: Request, maxChars: number): Promise<u
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Constant-time secret check. An empty secret never matches. */
+export function secretEqual(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false
+  const left = createHash('sha256').update(provided).digest()
+  const right = createHash('sha256').update(expected).digest()
+  return timingSafeEqual(left, right)
 }
