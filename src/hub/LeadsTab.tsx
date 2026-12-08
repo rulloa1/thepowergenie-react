@@ -962,7 +962,7 @@ export default function LeadsTab({
       return;
     }
 
-    const result = await deleteCustomerLead(deleteTarget.id, actor, deleteTarget.source);
+    const result = await deleteCustomerLead(deleteTarget.id);
     setDeleting(false);
     if (!result.ok) {
       setDeleteError(result.error);

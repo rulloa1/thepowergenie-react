@@ -363,6 +363,7 @@ function GoogleCard({
   onConnect: () => void;
   onDisconnect: () => void;
 }) {
+  const ownerConnected = members.some((member) => member.role === 'owner');
   const extraRequired = members.some((member) => member.role !== 'owner' && member.requiredForAvailability);
   let body: React.ReactNode;
   if (!functionsReady) {
@@ -374,13 +375,13 @@ function GoogleCard({
   } else if (!google.connected) {
     body = (
       <span>
-        Not connected. Connect your calendar and new bookings are added to it. Members who skip this are left off the event. Open times follow Horace’s calendar.{extraRequired ? ' Calendars marked required block open times too.' : ''}
+        Not connected. Connect your calendar and new bookings are added to it. Members who skip this are left off the event.
       </span>
     );
   } else {
     body = (
       <span>
-        Connected{google.email ? <> as <span className="font-semibold">{google.email}</span></> : ''}. Bookings are added to your calendar and every other connected member’s calendar. Open times follow Horace’s calendar.{extraRequired ? ' Calendars marked required block open times too.' : ''}
+        Connected{google.email ? <> as <span className="font-semibold">{google.email}</span></> : ''}. Bookings are added to your calendar and every other connected member’s calendar.
         {google.error && (
           <span className="mt-1 block font-semibold text-hub-danger">
             {google.needsReconnect ? 'Google access expired — please reconnect.' : google.error}
@@ -401,6 +402,14 @@ function GoogleCard({
           <p className="m-0 font-bold">Google Calendar</p>
           <p className="my-2 text-xs text-hub-soft">Connecting writes appointment details to that account. Use a personal account you control; a company-managed account may expose events and app access to its administrators.</p>
           {body}
+          {google?.configured && (
+            <p className="my-2 text-xs text-hub-soft">
+              {ownerConnected
+                ? 'Horace’s calendar is connected and required for online booking.'
+                : 'Horace’s calendar is disconnected. Customer bookings cannot be checked against his calendar.'}
+              {ownerConnected && extraRequired && ' Other required calendars also block open times.'}
+            </p>
+          )}
         </div>
       </div>
       {canConnect && (
