@@ -224,10 +224,12 @@ export async function loadConnection(admin: Admin): Promise<Connection | null> {
   return connections.find((connection) => connection.role === 'owner') ?? connections[0] ?? null;
 }
 
-export async function availabilityBusy(admin: Admin, timeMin: string, timeMax: string) {
-  if (!googleConfigured()) return [] as { start: string; end: string }[];
-  const required = availabilityMembers(await loadConnections(admin));
-  if (!required.length) return [] as { start: string; end: string }[];
+export async function availabilityBusy(admin: Admin, timeMin: string, timeMax: string, requireOwner = false) {
+  const connections = googleConfigured() ? await loadConnections(admin) : [];
+  if (requireOwner && !connections.some((connection) => connection.role === 'owner')) {
+    throw new GoogleError('The owner calendar is not connected.');
+  }
+  const required = availabilityMembers(connections);
   const lists = await Promise.all(required.map((connection) => freeBusy(connection, timeMin, timeMax)));
   return lists.flat();
 }
