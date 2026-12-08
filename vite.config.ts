@@ -96,7 +96,7 @@ function powerGenieApi() {
         const route = new URL(req.url || '/', 'http://127.0.0.1').searchParams.get('route') || ''
         const assistant =
           path === '/api/video-studio' ||
-          (path === '/api/assistant' && /^(chat|uploads|bill|bill-intake|lead|slots|hub-bill|visit|invite|workflow|proposal|conference)$/.test(route)) ||
+          (path === '/api/assistant' && /^(chat|uploads|bill|bill-intake|lead|slots|hub-bill|visit|invite|workflow|proposal|conference|hub-access)$/.test(route)) ||
           /^\/api\/(chat|uploads|bill|lead|slots|hub-bill|visit|invite)$/.test(path) ||
           path.startsWith('/api/tesla')
         if (!assistant) return next()

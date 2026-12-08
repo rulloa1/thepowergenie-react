@@ -201,13 +201,13 @@ async function reschedule(admin: Admin, body: Record<string, unknown>) {
 async function cancel(admin: Admin, user: HubUser, id: string) {
   const { data: a } = await admin.from('hub_appointments').select('id, status, google_event_id').eq('id', id).maybeSingle();
   if (!a) return fail(404, 'not_found', 'Appointment not found.');
-  if (a.status === 'cancelled') return json({ ok: true });
-
-  const { error } = await admin
-    .from('hub_appointments')
-    .update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: user.id })
-    .eq('id', id);
-  if (error) return fail(500, 'save_failed', 'Could not cancel the appointment.');
+  if (a.status !== 'cancelled') {
+    const { error } = await admin
+      .from('hub_appointments')
+      .update({ status: 'cancelled', cancelled_at: new Date().toISOString(), cancelled_by: user.id })
+      .eq('id', id);
+    if (error) return fail(500, 'save_failed', 'Could not cancel the appointment.');
+  }
 
   const warning = await deleteHubAppointmentEvents(admin, id, a.google_event_id);
   return json({ ok: true, warning });

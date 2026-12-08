@@ -1,8 +1,7 @@
 import type { BillFields } from '../../shared/types';
-import { callFunction, supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { workflowApi } from './workflowApi';
 import {
-  buildArchivePatch,
   buildCustomerUpdate,
   buildLeadActivity,
   buildLightBillFile,
@@ -137,40 +136,10 @@ export async function updateManualLead(leadId: string, draft: LeadDraft, actor: 
 }
 
 export async function archiveCustomerLead(leadId: string, actor: LeadActor, now = new Date()): Promise<LeadWriteResult> {
-  const db = client();
-
-  // 1. Try server endpoint with service role (handles both powergenie_customers and hub_appointments)
   try {
-    const res = await workflowApi.archiveLead(leadId);
-    if (res?.ok) {
-      await writeActivity(buildLeadActivity({
-        customerId: leadId,
-        actor,
-        type: 'hub_lead_archived',
-        message: 'Lead archived from the Dashboard. The row and bill file were kept.',
-        now,
-      })).catch(() => {});
-      return { ok: true };
-    }
-  } catch {
-    // Continue to client-side fallbacks
-  }
-
-  if (!db) return { ok: false, error: 'The hub is not connected.' };
-  const updated = await db.from('powergenie_customers').update(buildArchivePatch(actor, now)).eq('id', leadId).select('id').maybeSingle();
-  if (updated.error || !updated.data) {
-    // Fallback: If this was a booking/appointment lead, cancel in hub_appointments
-    const apptUpdate = await db
-      .from('hub_appointments')
-      .update({ status: 'cancelled', cancelled_at: now.toISOString() })
-      .eq('id', leadId)
-      .select('id')
-      .maybeSingle();
-
-    if (!apptUpdate.error && apptUpdate.data) {
-      return { ok: true };
-    }
-    return { ok: false, error: updated.error ? explainLeadWriteError(updated.error) : 'That lead could not be archived.' };
+    await workflowApi.archiveLead(leadId);
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'That lead could not be archived.' };
   }
   await writeActivity(buildLeadActivity({
     customerId: leadId,
@@ -178,60 +147,17 @@ export async function archiveCustomerLead(leadId: string, actor: LeadActor, now 
     type: 'hub_lead_archived',
     message: 'Lead archived from the Dashboard. The row and bill file were kept.',
     now,
-  }));
+  })).catch(() => {});
   return { ok: true };
 }
 
-export async function deleteCustomerLead(
-  leadId: string,
-  actor: LeadActor,
-  source?: 'customer' | 'booking',
-  now = new Date(),
-): Promise<LeadWriteResult> {
-  const db = client();
-
-  // 1. Try server endpoint with service role (handles both powergenie_customers and hub_appointments)
+export async function deleteCustomerLead(leadId: string): Promise<LeadWriteResult> {
   try {
-    const res = await workflowApi.deleteLead(leadId);
-    if (res?.ok) return { ok: true };
-  } catch (err) {
-    console.warn('workflowApi.deleteLead failed, falling back:', err);
+    await workflowApi.deleteLead(leadId);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : 'That lead could not be deleted.' };
   }
-
-  // 2. If it is an appointment booking or fallback, cancel via schedule Edge Function
-  if (source === 'booking' || !source) {
-    try {
-      const { data, error } = await callFunction<{ ok?: boolean; warning?: string | null }>('schedule', {
-        body: { action: 'cancel', id: leadId },
-      });
-      if (!error && (data?.ok || data?.warning !== undefined)) {
-        return { ok: true };
-      }
-    } catch {
-      // Continue to appointment fallback
-    }
-
-    if (db) {
-      const apptUpdate = await db
-        .from('hub_appointments')
-        .update({ status: 'cancelled', cancelled_at: now.toISOString() })
-        .eq('id', leadId)
-        .select('id')
-        .maybeSingle();
-      if (!apptUpdate.error && apptUpdate.data) {
-        return { ok: true };
-      }
-    }
-  }
-
-  // 3. Fallback: archive customer lead row in powergenie_customers
-  const archiveResult = await archiveCustomerLead(leadId, actor, now);
-  if (archiveResult.ok) return { ok: true };
-
-  return {
-    ok: false,
-    error: archiveResult.error ? archiveResult.error.replace(/archived/gi, 'deleted') : 'That lead could not be deleted.',
-  };
 }
 
 export async function restoreCustomerLead(leadId: string, actor: LeadActor, now = new Date()): Promise<LeadWriteResult> {

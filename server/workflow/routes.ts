@@ -1,6 +1,7 @@
 import { assertSameOrigin, clientIp, HttpError, isRecord, json, readWebJson, secretEqual } from '../http.js'
 import { requireHubMember, type HubMember } from '../hub-member.js'
 import { enforceRateLimit } from '../rate-limit.js'
+import { supabaseConfig, supabaseRequest } from '../supabase.js'
 import { deleteRows, patchRows, selectOne } from './db.js'
 import {
   approveProposal,
@@ -70,6 +71,23 @@ function imageUrl(token: string, base = ''): string {
 }
 
 /** /api/assistant?route=workflow&action=… */
+async function cancelBooking(request: Request, member: HubMember, leadId: string): Promise<void> {
+  if (member.role !== 'owner') throw new HttpError(403, 'Only the owner can cancel a booking.');
+  const { url, key } = supabaseConfig();
+  const response = await supabaseRequest(`${url}/functions/v1/schedule`, {
+    method: 'POST',
+    headers: {
+      apikey: key,
+      authorization: request.headers.get('authorization') || '',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({ action: 'cancel', id: leadId }),
+  });
+  const result = await response.json().catch(() => null) as { ok?: boolean; warning?: string } | null;
+  if (!response.ok || !result?.ok) throw new HttpError(502, 'Could not cancel the booking. Please retry.');
+  if (result.warning) throw new HttpError(502, result.warning);
+}
+
 export async function handleWorkflow(request: Request, url: URL): Promise<Response> {
   const action = url.searchParams.get('action') || ''
 
@@ -177,42 +195,45 @@ export async function handleWorkflow(request: Request, url: URL): Promise<Respon
       return json({ ok: true })
     case 'archive-lead': {
       const leadId = idFrom(body.leadId, 'lead')
+      if (await selectOne('hub_appointments', { id: `eq.${leadId}` }, 'id')) {
+        await cancelBooking(request, member, leadId)
+        return json({ ok: true })
+      }
       const now = new Date().toISOString()
-      await patchRows('hub_appointments', { id: `eq.${leadId}` }, { status: 'cancelled', cancelled_at: now }).catch(() => 0)
-      await patchRows('powergenie_customers', { id: `eq.${leadId}` }, {
+      const archived = await patchRows('powergenie_customers', { id: `eq.${leadId}` }, {
         archived_at: now,
         archived_by: actor.id,
         updated_at: now,
-      }).catch(() => 0)
+      })
+      if (!archived) throw new HttpError(404, 'That lead was not found.')
       return json({ ok: true })
     }
     case 'delete-lead': {
       const leadId = idFrom(body.leadId, 'lead')
-      const now = new Date().toISOString()
-      // 1. Clean up from hub_appointments & appointment files if booking lead
-      await deleteRows('hub_appointment_files', { appointment_id: `eq.${leadId}` }).catch(() => 0)
-      const apptDeleted = await deleteRows('hub_appointments', { id: `eq.${leadId}` }).catch(() => 0)
-      if (!apptDeleted) {
-        await patchRows('hub_appointments', { id: `eq.${leadId}` }, { status: 'cancelled', cancelled_at: now }).catch(() => 0)
+      const booking = await selectOne('hub_appointments', { id: `eq.${leadId}` }, 'id')
+      const customer = await selectOne('powergenie_customers', { id: `eq.${leadId}` }, 'id')
+      if (!booking && !customer) return json({ ok: true })
+
+      if (booking) {
+        const qualified = await selectOne('hub_referral_qualifications', { appointment_id: `eq.${leadId}` }, 'appointment_id')
+        if (qualified) throw new HttpError(409, 'This booking has confirmed referral credit. Archive it to preserve the referral record.')
+        await cancelBooking(request, member, leadId)
       }
-      // 2. Remove related records for this lead
-      await deleteRows('hub_lead_seen', { lead_id: `eq.${leadId}` }).catch(() => 0)
-      await deleteRows('hub_sequences', { lead_id: `eq.${leadId}` }).catch(() => 0)
-      await deleteRows('hub_conference_rooms', { customer_id: `eq.${leadId}` }).catch(() => 0)
-      await deleteRows('hub_tasks', { lead_id: `eq.${leadId}` }).catch(() => 0)
-      await deleteRows('hub_followups', { lead_id: `eq.${leadId}` }).catch(() => 0)
-      await deleteRows('hub_proposals', { lead_id: `eq.${leadId}` }).catch(() => 0)
-      await deleteRows('hub_lead_workflow', { lead_id: `eq.${leadId}` }).catch(() => 0)
-      await deleteRows('powergenie_files', { customer_id: `eq.${leadId}` }).catch(() => 0)
-      await deleteRows('powergenie_activity', { customer_id: `eq.${leadId}` }).catch(() => 0)
-      // 3. Delete or archive customer record
-      const custDeleted = await deleteRows('powergenie_customers', { id: `eq.${leadId}` }).catch(() => 0)
-      if (!custDeleted) {
-        await patchRows('powergenie_customers', { id: `eq.${leadId}` }, {
-          archived_at: now,
-          archived_by: actor.id,
-          updated_at: now,
-        }).catch(() => 0)
+      await deleteRows('hub_lead_seen', { lead_id: `eq.${leadId}` })
+      await deleteRows('hub_sequences', { lead_id: `eq.${leadId}` })
+      await deleteRows('hub_conference_rooms', { customer_id: `eq.${leadId}` })
+      await deleteRows('hub_tasks', { lead_id: `eq.${leadId}` })
+      await deleteRows('hub_followups', { lead_id: `eq.${leadId}` })
+      await deleteRows('hub_proposals', { lead_id: `eq.${leadId}` })
+      await deleteRows('hub_lead_workflow', { lead_id: `eq.${leadId}` })
+      if (customer) {
+        await deleteRows('powergenie_files', { customer_id: `eq.${leadId}` })
+        await deleteRows('powergenie_activity', { customer_id: `eq.${leadId}` })
+        await deleteRows('powergenie_customers', { id: `eq.${leadId}` })
+      }
+      if (booking) {
+        await deleteRows('hub_appointment_files', { appointment_id: `eq.${leadId}` })
+        await deleteRows('hub_appointments', { id: `eq.${leadId}` })
       }
       return json({ ok: true })
     }
