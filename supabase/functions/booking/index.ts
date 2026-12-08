@@ -14,7 +14,7 @@ import { fail, json, notConfigured, preflight, serviceKey, env } from '../_share
 import { dashboardLeadUrl, siteOrigin } from '../_shared/notify.ts';
 import { notifyAppointment } from '../_shared/appointment-alert.ts';
 import { readUploadedBill } from '../_shared/read-bill.ts';
-import { availabilityBusy, googleConfigured, syncHubAppointment } from '../_shared/google.ts';
+import { availabilityBusy, syncHubAppointment } from '../_shared/google.ts';
 import { bookingWindow, DEFAULT_RULES, generateSlots, isBookableSlot, SLOT_TIME_ZONE } from '../_shared/slots.ts';
 
 const MAX_BILL_BYTES = 10 * 1024 * 1024;
@@ -61,7 +61,7 @@ async function abuseCheck(admin: Admin, ipKey: string, email: string) {
 async function busyTime(admin: Admin, now: Date) {
   const { timeMin, timeMax } = bookingWindow(now);
   const busy = await bookedIntervals(admin, timeMin, timeMax);
-  if (googleConfigured()) busy.push(...(await availabilityBusy(admin, timeMin, timeMax)));
+  busy.push(...(await availabilityBusy(admin, timeMin, timeMax, true)));
   return busy;
 }
 

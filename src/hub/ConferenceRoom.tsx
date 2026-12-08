@@ -458,14 +458,16 @@ function ProposalPresentationStage({
             className="h-full w-full border-0 bg-white"
             onLoad={(event) => {
               const iframe = event.currentTarget;
+              const frameWindow = iframe.contentWindow;
+              if (!frameWindow) return;
               try {
                 // Cross-origin proposal URLs cannot be inspected. Only apply the
                 // content-type heuristic to same-origin documents so a successful
                 // cross-origin load is not wrongly marked as failed.
                 const sameOrigin =
-                  iframe.contentWindow.location.origin === window.location.origin;
+                  frameWindow.location.origin === window.location.origin;
                 if (sameOrigin) {
-                  const doc = iframe.contentDocument || iframe.contentWindow.document;
+                  const doc = iframe.contentDocument || frameWindow.document;
                   if (doc && doc.contentType !== 'text/html') {
                     setPreviewFailed(true);
                   }
