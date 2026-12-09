@@ -1,6 +1,7 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import vercelConfig from './vercel.json' with { type: 'json' }
 
 const CUSTOMER_DATA_NEEDLES = [
   'Ferrell',
@@ -40,6 +41,30 @@ function serveLaunchPages() {
         next()
       })
     },
+  }
+}
+
+function serveSharedMedia(): Plugin {
+  const mediaAliases = new Map(
+    vercelConfig.rewrites
+      .filter(({ source, destination }) => source.startsWith('/assets-v2/') && destination.startsWith('/assets/'))
+      .map(({ source, destination }) => [source, destination]),
+  )
+
+  function configure(server: ViteDevServer | PreviewServer) {
+    server.middlewares.use((request, _response, next) => {
+      const url = request.url ?? ''
+      const path = url.split('?')[0]
+      const destination = mediaAliases.get(path)
+      if (destination) request.url = destination + url.slice(path.length)
+      next()
+    })
+  }
+
+  return {
+    name: 'serve-shared-media',
+    configureServer: configure,
+    configurePreviewServer: configure,
   }
 }
 
@@ -126,6 +151,7 @@ export default defineConfig({
   plugins: [
     denyPrivateAssets(),
     serveLaunchPages(),
+    serveSharedMedia(),
     rejectCustomerDataInBundle(),
     react(),
     tailwindcss(),
