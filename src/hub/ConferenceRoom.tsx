@@ -56,7 +56,7 @@ export function ConferenceCall({
       processor: backgroundSupported ? BackgroundProcessor({
         mode: 'virtual-background',
         imagePath: new URL(isHost
-          ? '/assets/conference/orbital-lounge.webp'
+          ? '/assets/conference/sunrise-cockpit.webp'
           : '/assets/conference/earthside-solar.webp', window.location.origin).href,
       }) : {
         name: 'spaceship-unavailable',
