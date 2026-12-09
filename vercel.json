@@ -24,6 +24,66 @@
   ],
   "rewrites": [
     {
+      "source": "/assets-v2/stills/01-sun-m.png",
+      "destination": "/assets/stills/01-sun-m.png"
+    },
+    {
+      "source": "/assets-v2/stills/01-sun.png",
+      "destination": "/assets/stills/01-sun.png"
+    },
+    {
+      "source": "/assets-v2/stills/02-roof-m.png",
+      "destination": "/assets/stills/02-roof-m.png"
+    },
+    {
+      "source": "/assets-v2/stills/02-roof.png",
+      "destination": "/assets/stills/02-roof.png"
+    },
+    {
+      "source": "/assets-v2/stills/04-home-m.png",
+      "destination": "/assets/stills/04-home-m.png"
+    },
+    {
+      "source": "/assets-v2/stills/04-home.png",
+      "destination": "/assets/stills/04-home.png"
+    },
+    {
+      "source": "/assets-v2/stills/05-community-m.png",
+      "destination": "/assets/stills/05-community-m.png"
+    },
+    {
+      "source": "/assets-v2/stills/05-community.png",
+      "destination": "/assets/stills/05-community.png"
+    },
+    {
+      "source": "/assets-v2/stills/06-cta-m.png",
+      "destination": "/assets/stills/06-cta-m.png"
+    },
+    {
+      "source": "/assets-v2/stills/06-cta.png",
+      "destination": "/assets/stills/06-cta.png"
+    },
+    {
+      "source": "/assets-v2/vid/encoded/01-sun-dive.mp4",
+      "destination": "/assets/vid/encoded/01-sun-dive.mp4"
+    },
+    {
+      "source": "/assets-v2/vid/encoded/02-roof-dive.mp4",
+      "destination": "/assets/vid/encoded/02-roof-dive.mp4"
+    },
+    {
+      "source": "/assets-v2/vid/encoded/03-battery-dive.mp4",
+      "destination": "/assets/vid/encoded/03-battery-dive.mp4"
+    },
+    {
+      "source": "/assets-v2/vid/encoded/04-home-dive.mp4",
+      "destination": "/assets/vid/encoded/04-home-dive.mp4"
+    },
+    {
+      "source": "/assets-v2/vid/encoded/05-community-dive.mp4",
+      "destination": "/assets/vid/encoded/05-community-dive.mp4"
+    },
+    {
       "source": "/video-studio",
       "destination": "/video-studio.html"
     },
