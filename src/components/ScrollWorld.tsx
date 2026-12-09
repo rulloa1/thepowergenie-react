@@ -16,12 +16,12 @@ function cn(...inputs: ClassValue[]) {
 /** Show the scrub video once it has presented a decoded frame, and keep it framed. */
 function syncFrame(s: Segment) {
   const video = s.video;
-  if (!video) return;
+  if (!video || video.seeking) return;
   if ((video.readyState >= 2 && video.videoWidth > 0) || s.sawFrame) {
     // Keep the still up until the video shows the frame this scroll position
     // wants; otherwise the first painted frame (time 0) flashes, then jumps.
     if (!s.frameVisible && s.visible && video.duration > 0
-      && Math.abs(video.currentTime - Math.min(0.999, Math.max(0, s.cur || 0)) * video.duration) > 0.1) return;
+      && Math.abs(video.currentTime - Math.min(0.999, Math.max(0, s.target || 0)) * video.duration) > 0.1) return;
     s.sawFrame = true;
     s.frameVisible = true;
     s.el?.classList.add('is-framed');
@@ -213,6 +213,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
   /** Clips download a few at a time, nearest to the visitor first. */
   const loaderRef = useRef({ active: 0, current: 0 });
   const pumpRef = useRef<() => void>(() => {});
+  const scrubFrameRef = useRef<FrameRequestCallback>(() => {});
   const accentIndexRef = useRef(-1);
 
   // Helpers
@@ -253,42 +254,40 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
   const wake = useCallback(() => {
     if (!readingMode && !document.hidden && !stateRef.current.framePending) {
       stateRef.current.framePending = true;
-      requestAnimationFrame(raf);
+      requestAnimationFrame(time => scrubFrameRef.current(time));
     }
   }, [readingMode]);
 
-  const raf = useCallback(() => {
+  scrubFrameRef.current = () => {
     stateRef.current.framePending = false;
-    if (document.hidden) return;
-    
+    if (document.hidden || readingMode) return;
+
     let moving = false;
-    // Half a frame: never re-seek to the frame already on screen.
     const eps = isMobile ? 1 / 48 : 1 / 60;
-    
-    segmentsRef.current.forEach((s, i) => {
-      if (s.video) syncFrame(s);
-      if (!s.ready || !s.video || !s.visible) return;
-      
+    for (const s of segmentsRef.current) {
+      const video = s.video;
+      if (!s.ready || !video || !s.visible || video.seeking) continue;
+
+      const target = s.target || 0;
+      const current = s.cur || 0;
       const lerp = isMobile ? 0.45 : 0.35;
-      s.cur = (s.cur || 0) + ((s.target || 0) - (s.cur || 0)) * lerp;
-      
-      if (Math.abs((s.cur || 0) - (s.target || 0)) > 0.001) moving = true;
+      s.cur = !s.frameVisible || Math.abs(target - current) * video.duration <= eps
+        ? target
+        : current + (target - current) * lerp;
+      const time = clamp(s.cur, 0, 0.999) * video.duration;
 
-      if (s.video.seeking || s.video.readyState < 2) {
-        moving = true;
-        return;
+      if (Math.abs(video.currentTime - time) > eps) {
+        // Metadata is enough to seek. The seeked event resumes scrubbing once
+        // the decoder is free, even if the visitor has stopped scrolling.
+        try { video.currentTime = time; } catch { /* Retry on the next media event. */ }
+        continue;
       }
 
-      const dur = s.video.duration || 1;
-      const t = clamp(s.cur, 0, 0.999) * dur;
-      
-      if (Math.abs(s.video.currentTime - t) > eps) {
-        try { s.video.currentTime = t; } catch (e) {}
-      }
-    });
-    
+      syncFrame(s);
+      if (video.readyState >= 2 && s.cur !== target) moving = true;
+    }
     if (moving) wake();
-  }, [isMobile, wake]);
+  };
 
   const loadClip = useCallback((s: Segment, preload: 'auto' | 'metadata' = 'metadata'): boolean => {
     if (readingMode || s.failed || !s.el) return false;
@@ -310,6 +309,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
     if (s.loading) return false;
     s.loading = true;
     s.preloadMode = preload;
+    s.motion = motionCurve(url);
 
     const v = document.createElement('video');
     v.className = 'sw-scene__video absolute inset-0 z-[1] w-full h-full object-cover object-[center_42%]';
@@ -803,6 +803,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
       }
     };
 
+    document.addEventListener('visibilitychange', onScroll);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     window.addEventListener('pointerdown', onFirstGesture, { once: true, passive: true });
@@ -824,6 +825,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
     });
 
     return () => {
+      document.removeEventListener('visibilitychange', onScroll);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('scrollend', onScrollEnd);
