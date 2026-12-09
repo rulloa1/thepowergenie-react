@@ -264,6 +264,52 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
   const [status, setStatus] = useState<string | null>(null);
   const [previousInput, setPreviousInput] = useState<{ id: string; enabled: boolean } | null>(null);
 
+  const monitor = useRef<HTMLAudioElement>(null);
+  const [listening, setListening] = useState(false);
+  const [headsets, setHeadsets] = useState<MediaDeviceInfo[]>([]);
+  const [headset, setHeadset] = useState('');
+
+  const stopListening = () => {
+    if (monitor.current) {
+      monitor.current.pause();
+      monitor.current.srcObject = null;
+    }
+    setListening(false);
+  };
+
+  const listen = async () => {
+    const player = monitor.current;
+    const pub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
+    const source = pub?.track?.mediaStreamTrack;
+    if (!player || !source || !/^CABLE Output(?:\s|$)/i.test(source.label) || pub?.isMuted || source.readyState !== 'live') {
+      setStatus('Connect Cocina Voice and unmute the room microphone first.');
+      return;
+    }
+    try {
+      if (!headset || typeof player.setSinkId !== 'function') throw new Error('Choose your headphones, or enable “Also hear Emilia on my headphones” in the desktop app.');
+      await player.setSinkId(headset);
+      player.srcObject = new MediaStream([source]);
+      await player.play();
+      setListening(true);
+      setStatus('Headphone playback is on. Play a phrase in Cocina Voice.');
+    } catch (error) {
+      stopListening();
+      setStatus(error instanceof Error ? error.message : 'Headphone playback could not start.');
+    }
+  };
+
+  useEffect(() => {
+    if (!listening) return;
+    const player = monitor.current;
+    const stream = player?.srcObject as MediaStream | null;
+    const source = stream?.getAudioTracks()[0];
+    const timer = window.setInterval(() => {
+      const pub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
+      if (!source || source.readyState !== 'live' || pub?.isMuted || pub?.track?.mediaStreamTrack !== source) stopListening();
+    }, 500);
+    return () => { window.clearInterval(timer); if (player) { player.pause(); player.srcObject = null; } };
+  }, [room, listening]);
+
   const [autoConnect, setAutoConnect] = useState(() => {
     try { return localStorage.getItem(preferenceKey) === 'true'; }
     catch { return false; }
@@ -299,6 +345,10 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
       }
       const cable = devices.find((device) => device.kind === 'audioinput' && /^CABLE Output(?:\s|$)/i.test(device.label));
       if (!cable) throw new Error('CABLE Output is unavailable. Enable VB-CABLE in Windows Sound.');
+      const outputs = devices.filter(device => device.kind === 'audiooutput' && device.label
+        && !['default', 'communications'].includes(device.deviceId) && !/cable|voicemeeter/i.test(device.label));
+      setHeadsets(outputs);
+      setHeadset(outputs.find(device => /headphone|headset/i.test(device.label))?.deviceId || '');
       restore = {
         id: room.getActiveDevice('audioinput') || 'default',
         enabled: room.localParticipant.isMicrophoneEnabled,
@@ -337,6 +387,7 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
 
   const restore = async () => {
     if (!previousInput) return;
+    stopListening();
     setBusy(true);
     setStatus(null);
     try {
@@ -364,6 +415,21 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
         >
           {busy ? 'Switching audio…' : previousInput ? 'Restore previous microphone' : 'Send Cocina Voice to the room'}
         </button>
+        <audio ref={monitor} />
+        {previousInput && (
+          <div>
+            <p>To hear Emilia yourself, choose the headphones you are wearing. Use one headphone monitor at a time.</p>
+            <select value={headset} aria-label="Headphones for Emilia" onChange={event => { stopListening(); setHeadset(event.target.value); }}>
+              <option value="">Choose headphones</option>
+              {headsets.map(device => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
+            </select>
+            <button type="button" className="lk-button" disabled={busy || !headset} aria-pressed={listening}
+              onClick={() => listening ? stopListening() : void listen()}>
+              {listening ? 'Stop headphone playback' : 'Hear Emilia on headphones'}
+            </button>
+            {!headsets.length && <p>In the Cocina Voice desktop app, turn on “Also hear Emilia on my headphones”.</p>}
+          </div>
+        )}
         <label className="pg-cocina-auto">
           <input type="checkbox" checked={autoConnect} onChange={(event) => {
             const enabled = event.currentTarget.checked;
