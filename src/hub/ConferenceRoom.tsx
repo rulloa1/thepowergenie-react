@@ -18,7 +18,7 @@ import CallWrapUp from './CallWrapUp';
 import ConferenceChatAlert from './ConferenceChatAlert';
 import ConferenceGuide from './ConferenceGuide';
 import { BackgroundProcessor, supportsBackgroundProcessors } from '@livekit/track-processors';
-import { Copy, FileText, Video, X } from 'lucide-react';
+import { Copy, FileText, MessageSquare, Sparkles, Video, X } from 'lucide-react';
 import { lockPageScroll } from '../lib/scrollLock';
 import type { Profile } from './Dashboard';
 import { conferenceApi, ConferenceError, type JoinInfo, type WaitingGuest } from './conferenceApi';
@@ -99,30 +99,25 @@ export function ConferenceCall({
   };
 
   return (
-    <div className="pg-conference hub-canvas fixed inset-0 z-[85] flex h-dvh min-h-0 flex-col overflow-hidden font-[family:var(--sw-font-body)] text-hub-ink">
+    <div className="pg-conference pg-flight-room hub-canvas fixed inset-0 z-[85] flex h-dvh min-h-0 flex-col overflow-hidden font-[family:var(--sw-font-body)] text-hub-ink">
       <header className="pg-conference-header flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="pg-flight-brands flex min-w-0 items-center gap-3">
           <BrandMark className="h-8 shrink-0" />
           <span className="pg-sunrun">sunrun</span>
-          <div className="min-w-0">
-            <p className="m-0 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-hub-accent-ink">Conference room</p>
-            <h2 className="m-0 truncate text-lg font-semibold sm:text-xl">{join.customerName}</h2>
-          </div>
         </div>
         {isHost && (
           <Button type="button" variant="ghost" className="min-h-11 px-3 text-[0.84rem]" onClick={() => void copy()}>
-            <Copy className="h-4 w-4" aria-hidden="true" /> <span aria-live="polite">{copied ? 'Link copied' : 'Copy client link'}</span>
+            <Copy className="h-4 w-4" aria-hidden="true" /> <span aria-live="polite">{copied ? 'Link copied' : 'Copy invite'}</span>
           </Button>
         )}
       </header>
-      <nav className="pg-conference-nav mx-2 mt-2 flex lg:hidden" aria-label="Room sections">
-        <SideTab current={side} id="call" onSelect={setSide}>Call</SideTab>
-        <SideTab current={side} id="proposal" onSelect={setSide}>Proposal</SideTab>
-        {isHost && <SideTab current={side} id="chat" onSelect={setSide}>Team chat</SideTab>}
-        {isHost && customerId && <SideTab current={side} id="guide" onSelect={setSide}>AI guide</SideTab>}
+      <nav className="pg-flight-rail" aria-label="Room tools">
+        <SideTab current={side} id="proposal" onSelect={setSide}><FileText aria-hidden="true" />Proposal</SideTab>
+        {isHost && <SideTab current={side} id="chat" onSelect={setSide}><MessageSquare aria-hidden="true" />Team chat</SideTab>}
+        {isHost && customerId && <SideTab current={side} id="guide" onSelect={setSide}><Sparkles aria-hidden="true" />AI guide</SideTab>}
       </nav>
       <div className="pg-room-content flex min-h-0 flex-1 flex-col lg:flex-row">
-        <div className={`pg-call relative min-h-0 min-w-0 flex-1 flex-col ${side !== 'call' ? 'hidden lg:flex' : 'flex'}`} data-lk-theme="default">
+        <div className="pg-call relative flex min-h-0 min-w-0 flex-1 flex-col" data-lk-theme="default">
           {connectionNote && (
             <div className="pg-device-notice">
               <p role="status">{connectionNote}</p>
@@ -156,7 +151,7 @@ export function ConferenceCall({
               <ConferenceChatAlert />
               <StartRoomDevices camera={startWithCamera && spaceshipSupported} onProblem={setDeviceNote} onMicReady={setInitialMicReady} />
               <div className="pg-call-status">
-                <RoomPresence />
+                <div className="pg-flight-title"><p>Conference room</p><h2>{join.customerName}</h2><RoomPresence /></div>
                 <div className="pg-call-audio">
                   {voiceAdminId && <CocinaVoiceControl
                     key={voiceAdminId}
@@ -178,13 +173,9 @@ export function ConferenceCall({
             </LiveKitRoom>
           </div>
         </div>
-        <aside data-view={side} className={`pg-conference-sidebar flex w-full flex-col lg:w-[clamp(19rem,24vw,25rem)] lg:flex-none ${side === 'call' ? 'shrink-0' : 'min-h-0 flex-1'}`}>
           {isHost && customerId && <div className="pg-conference-queue max-h-[28dvh] shrink-0 overflow-y-auto empty:hidden"><WaitingList customerId={customerId} /></div>}
-          <nav className="pg-conference-nav m-2 hidden lg:flex" aria-label="Room sections">
-            <SideTab current={side === 'call' ? 'proposal' : side} id="proposal" onSelect={setSide}>Proposal</SideTab>
-            {isHost && <SideTab current={side} id="chat" onSelect={setSide}>Team chat</SideTab>}
-            {isHost && customerId && <SideTab current={side} id="guide" onSelect={setSide}>AI guide</SideTab>}
-          </nav>
+        <aside aria-label="Room tools panel" hidden={side === 'call'} className="pg-conference-sidebar pg-flight-drawer">
+          <header className="pg-flight-panel-heading"><strong>{side === 'proposal' ? 'Proposal' : side === 'guide' ? 'AI guide' : 'Team chat'}</strong><button type="button" aria-label="Close panel" onClick={() => setSide('call')}><X size={20} /></button></header>
           <div className={`min-h-0 flex-1 flex-col overflow-y-auto ${side === 'chat' || side === 'guide' ? 'hidden' : 'flex'} ${side === 'call' ? 'max-lg:hidden' : ''}`}>
             {join.proposalUrl ? (
               <div className="pg-proposal-card">
@@ -536,7 +527,7 @@ function plainConnectionNote(message: string): string {
 function SideTab({ current, id, onSelect, children }: { current: string; id: 'call' | 'proposal' | 'chat' | 'guide'; onSelect: (id: 'call' | 'proposal' | 'chat' | 'guide') => void; children: React.ReactNode }) {
   const on = current === id;
   return (
-    <button type="button" aria-pressed={on} onClick={() => onSelect(id)} className="min-h-11 flex-1 rounded-lg px-2 text-[0.84rem] font-bold">
+    <button type="button" aria-pressed={on} onClick={() => onSelect(on ? 'call' : id)} className="min-h-11 flex-1 rounded-lg px-2 text-[0.84rem] font-bold">
       {children}
     </button>
   );
