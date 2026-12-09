@@ -105,7 +105,7 @@ export function ConferenceCall({
   };
 
   return (
-    <div className="pg-conference pg-flight-room hub-canvas fixed inset-0 z-[85] flex h-dvh min-h-0 flex-col overflow-hidden font-[family:var(--sw-font-body)] text-hub-ink">
+    <div data-room-view={isHost ? 'host' : 'guest'} className="pg-conference pg-flight-room hub-canvas fixed inset-0 z-[85] flex h-dvh min-h-0 flex-col overflow-hidden font-[family:var(--sw-font-body)] text-hub-ink">
       <header className="pg-conference-header flex flex-wrap items-center justify-between gap-3">
         <div className="pg-flight-brands flex min-w-0 items-center gap-3">
           <BrandMark className="h-8 shrink-0" />
