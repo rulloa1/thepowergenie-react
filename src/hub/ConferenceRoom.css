@@ -206,6 +206,11 @@
 .pg-flight-room .pg-call { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .pg-flight-room .lk-grid-layout { padding: 0; }
 .pg-flight-room .lk-participant-tile { border: 0; border-radius: 0; }
+.pg-flight-room .lk-participant-tile[data-lk-source='camera'] .lk-participant-media-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
 .pg-flight-room .lk-participant-tile[data-lk-source='camera'],
 .pg-flight-room .lk-participant-tile[data-lk-source='camera'] .lk-participant-placeholder {
   background: #071220 var(--cockpit) center / cover;
@@ -223,7 +228,7 @@
 .pg-flight-room .pg-call-audio { position: absolute; z-index: 25; right: var(--edge); top: calc(var(--edge) + 3.4rem); }
 .pg-flight-room .pg-call-audio summary { border-radius: 999px; min-height: 40px; color: white; }
 .pg-flight-room .pg-view-switch { position: absolute; z-index: 10; top: 5rem; left: var(--edge); border-radius: 2rem; background: var(--glass); }
-.pg-flight-room .pg-host-stage, .pg-flight-room .pg-host-scene { width: 100%; height: 100%; background-size: cover; }
+.pg-flight-room .pg-host-stage { width: 100%; }
 .pg-flight-room .lk-control-bar {
   position: absolute; z-index: 12; left: 50%; bottom: max(12px, env(safe-area-inset-bottom));
   transform: translateX(-50%); width: max-content; max-width: calc(100% - 1rem);
