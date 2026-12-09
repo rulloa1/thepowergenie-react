@@ -183,7 +183,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const copylayerRef = useRef<HTMLDivElement>(null);
-  const routeRef = useRef<HTMLDivElement>(null);
+  const routeRef = useRef<HTMLElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const scrollbarFillRef = useRef<HTMLSpanElement>(null);
   const particlesRef = useRef<HTMLDivElement>(null);
@@ -446,6 +446,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
     // How far the quote panel has slid up over the last scene, in px.
     const exitPx = Math.max(0, rawY - totalW * vh);
     const exitFade = 1 - smoothstep(exitPx / ((isMobile ? 0.16 : 0.3) * vh));
+    if (routeRef.current) routeRef.current.hidden = exitPx > 0;
 
     // Position-based, so scrolling back uses the same blend as scrolling down.
     const spansForFade: StageSpan[] = segmentsRef.current.map((s) => ({
@@ -1008,13 +1009,14 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
             aria-label={s.label || s.title}
             className={cn(
               "sw-copy absolute left-[clamp(18px,5vw,64px)] opacity-0 will-change-[opacity,transform] md:block flex flex-col items-start max-md:right-[clamp(18px,5vw,64px)] max-md:top-auto max-md:bottom-[calc(clamp(32px,8dvh,70px)+env(safe-area-inset-bottom))] max-md:w-auto max-md:max-w-[560px]",
+              i === 0 && "sw-copy--opening",
               s.id === 'home'
                 ? "top-[max(104px,calc(50%-210px))] w-[min(48vw,520px)] max-lg:w-[min(54vw,500px)]"
                 : "top-[max(112px,calc(50%-230px))] w-[min(42vw,460px)]"
             )}
             style={{ '--sw-accent': s.accent || '', '--sw-accent-ink': accentInk(s.accent) } as React.CSSProperties}
           >
-            <p className={cn("sw-copy__step max-md:hidden flex items-center gap-1 font-mono text-[0.74rem] tracking-[0.12em] text-[var(--sw-ink-soft)]", s.id === 'home' ? "mb-1" : "mb-4")}>
+            <p className={cn("sw-copy__step flex items-center gap-1 font-mono text-[0.74rem] tracking-[0.12em] text-[var(--sw-ink-soft)]", s.id === 'home' ? "mb-1" : "mb-4")}>
               <span>{pad(i + 1)}</span>
               <span aria-hidden="true">/</span>
               <span>{pad(config.sections.length)}</span>
@@ -1078,39 +1080,18 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
         ))}
       </div>
 
-      {/* Progress Rail (Side Dots) */}
-      <nav className="sw-route max-md:hidden fixed right-[clamp(14px,2.4vw,30px)] top-1/2 z-40 -translate-y-1/2 flex flex-col gap-[22px] p-[18px_10px] max-md:right-1.5 max-md:gap-4" aria-label="Journey progress">
-        <div className="absolute left-1/2 top-[22px] bottom-[22px] w-[2px] -translate-x-1/2 bg-[var(--sw-accent)] opacity-28" />
-        {shown.map((s, i) => (
-          <button
-            key={s.id}
-            onClick={() => jumpTo(i)}
-            className={cn(
-              "sw-route__dot relative border-0 bg-transparent cursor-pointer w-3.5 h-3.5 md:w-3.5 md:h-3.5 flex items-center justify-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent-ink)] rounded-full",
-              activeIndex === i && "is-active",
-              "pointer-coarse:w-7 pointer-coarse:h-7"
-            )}
-            aria-label={`Step ${i + 1}: ${s.label || s.title}`}
-            aria-current={activeIndex === i ? 'step' : undefined}
-            style={{ '--sw-accent': s.accent || '', '--sw-accent-ink': accentInk(s.accent) } as React.CSSProperties}
-          >
-            <i
-              className={cn(
-                "w-[9px] h-[9px] rounded-full bg-[color-mix(in_srgb,var(--sw-accent-ink)_40%,transparent)] transition-all duration-300",
-                "group-hover:scale-125 group-hover:bg-[var(--sw-accent-ink)]",
-                activeIndex === i && "scale-[1.4] shadow-[0_0_0_5px_color-mix(in_srgb,var(--sw-accent-ink)_22%,transparent)]"
-              )}
-              style={activeIndex === i ? { backgroundColor: accentInk(s.accent) } : undefined}
-            />
-            <span className={cn(
-              "sw-route__label absolute right-6 top-1/2 -translate-y-1/2 translate-x-1.5 whitespace-nowrap text-[0.78rem] font-semibold text-[var(--sw-ink)] bg-[color-mix(in_srgb,#fff_85%,transparent)] backdrop-blur-[6px] px-2.5 py-1 rounded-full opacity-0 pointer-events-none transition-all duration-250 border border-[color-mix(in_srgb,var(--sw-accent)_14%,transparent)]",
-              activeIndex === i && "opacity-100 translate-x-0",
-              "md:group-hover:opacity-100 md:group-hover:translate-x-0 hidden md:block"
-            )}>
-              {s.label}
-            </span>
-          </button>
-        ))}
+      <nav ref={routeRef} className="sw-journey-map" aria-label="Solar journey chapters">
+        <p className="sw-journey-map__heading">Solar journey</p>
+        <ol>
+          {shown.map((section, i) => (
+            <li key={section.id}>
+              <button type="button" onClick={() => jumpTo(i)} aria-current={activeIndex === i ? 'step' : undefined}>
+                <span aria-hidden="true">{pad(i + 1)}</span>
+                {section.label || section.title}
+              </button>
+            </li>
+          ))}
+        </ol>
       </nav>
 
       {/* Hint */}
@@ -1166,6 +1147,65 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
         /* Headlines: tight leading, and balanced lines so a last word never sits alone. */
         .sw-copy__title { line-height: 1.06; text-wrap: balance; }
         .sw-copy__body { text-wrap: pretty; }
+        .sw-copy--opening .sw-copy__title {
+          font-family: 'Newsreader', Georgia, serif;
+          font-size: clamp(3rem, 6.4vw, 6.4rem);
+          font-weight: 500;
+          letter-spacing: -0.045em;
+          line-height: 0.9;
+          text-wrap: balance;
+        }
+        .sw-copy__step {
+          width: fit-content;
+          padding: 4px 9px;
+          border: 1px solid #12605755;
+          border-radius: 100px;
+          background: #f5faf9;
+          color: #12473f;
+        }
+        .sw-journey-map {
+          position: fixed;
+          z-index: 40;
+          right: clamp(20px, 3.5vw, 64px);
+          bottom: max(44px, calc(env(safe-area-inset-bottom) + 24px));
+          width: clamp(158px, 16vw, 208px);
+          padding: 14px;
+          border: 1px solid #c3d9d4;
+          border-radius: 16px;
+          background: #f5faf9;
+          color: #123a35;
+          box-shadow: 0 12px 40px #122c2726;
+        }
+        .sw-journey-map__heading { margin: 2px 8px 8px; font-size: 0.92rem; font-weight: 700; }
+        .sw-journey-map ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+        .sw-journey-map button {
+          display: grid;
+          grid-template-columns: 2.4ch 1fr;
+          gap: 8px;
+          align-items: center;
+          width: 100%;
+          min-height: 32px;
+          padding: 5px 8px;
+          border-radius: 7px;
+          text-align: left;
+          font-size: 0.82rem;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .sw-journey-map button span { font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+        .sw-journey-map button:hover { background: #dbeee9; }
+        .sw-journey-map button[aria-current="step"] { background: #12584c; color: #fff; }
+        .sw-journey-map button:focus-visible { outline: 2px solid #12584c; outline-offset: 2px; }
+        @media (max-width: 767px), (max-height: 560px) {
+          .sw-journey-map { display: none; }
+        }
+        @media (max-width: 767px) {
+          .sw-copy--opening .sw-copy__title { font-size: clamp(2.3rem, 9vw, 4.2rem); }
+          .sw-copy__step { margin-bottom: 8px; }
+        }
+        @media (min-width: 768px) and (max-height: 780px) {
+          .sw-copy--opening .sw-copy__title { font-size: clamp(2.8rem, min(6vw, 11vh), 5.5rem) !important; }
+        }
         /* Short laptop screens: the copy started low and its tags ran off the bottom. */
         @media (min-width: 768px) and (max-height: 780px) {
           .sw-copy { top: max(100px, calc(50% - 220px)) !important; }
