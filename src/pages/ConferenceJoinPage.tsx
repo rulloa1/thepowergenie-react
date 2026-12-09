@@ -3,12 +3,13 @@ import { Video, VideoOff } from 'lucide-react';
 import ConferenceLobby from './ConferenceLobby';
 import { ConferenceCall } from '../hub/ConferenceRoom';
 import { conferenceApi, ConferenceError, type JoinInfo } from '../hub/conferenceApi';
-import { BrandMark, Button, Notice, Spinner, inputClass, labelClass } from '../hub/ui';
+import { Button, Notice, Spinner, inputClass, labelClass } from '../hub/ui';
 
 export default function ConferenceJoinPage({ token }: { token: string | null }) {
-  const [customerName, setCustomerName] = useState<string | null>(null);
+  const [validInvite, setValidInvite] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   const [name, setName] = useState('');
-  const [camera, setCamera] = useState<boolean | null>(null);
+  const [camera, setCamera] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [guestId, setGuestId] = useState<string | null>(null);
   const [join, setJoin] = useState<JoinInfo | null>(null);
@@ -27,11 +28,14 @@ export default function ConferenceJoinPage({ token }: { token: string | null }) 
   }, []);
 
   useEffect(() => {
+    setValidInvite(false);
+    setLoading(Boolean(token));
+    setError(null);
     if (!token) return;
     let alive = true;
-    conferenceApi.lobby(token).then((lobby) => {
+    conferenceApi.lobby(token).then(() => {
       if (!alive) return;
-      setCustomerName(lobby.customerName);
+      setValidInvite(true);
       setLoading(false);
     }).catch((reason: Error) => {
       if (!alive) return;
@@ -71,17 +75,16 @@ export default function ConferenceJoinPage({ token }: { token: string | null }) 
 
   const knock = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!token) return;
-    if (camera === null) {
-      setError('Choose whether to use your camera.');
-      return;
-    }
+    if (!token || requesting) return;
     setError(null);
+    setRequesting(true);
     try {
-      const result = await conferenceApi.knock(token, name, camera);
+      const result = await conferenceApi.knock(token, name.trim(), camera);
       setGuestId(result.guestId);
     } catch (reason) {
       setError(reason instanceof ConferenceError ? reason.message : 'Could not join the waiting room.');
+    } finally {
+      setRequesting(false);
     }
   };
 
@@ -122,52 +125,39 @@ export default function ConferenceJoinPage({ token }: { token: string | null }) 
   }
 
   return (
-    <div className="pg-conference pg-lobby-entry flex min-h-[100dvh] flex-col font-[family:var(--sw-font-body)] lg:flex-row">
-      <aside className="pg-lobby-intro relative isolate flex shrink-0 flex-col overflow-hidden px-6 py-5 text-white sm:px-10 lg:w-[46%] lg:px-14 lg:py-12">
-        <img src="/assets-v2/stills/06-cta.webp" alt="" aria-hidden="true" className="absolute inset-0 -z-10 hidden h-full w-full object-cover opacity-40 lg:block" />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 hidden bg-gradient-to-t from-[#0B2233] via-[#0B2233]/80 to-[#0B2233]/55 lg:block" />
-        <a href="/" className="flex items-center gap-3 rounded-xl text-white no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9A3412] focus-visible:ring-offset-2" title="The Power Genie home">
-          <img src="/assets/brand/power-genie-icon.png" alt="" className="h-10 w-10 rounded-xl bg-white/10 object-cover lg:h-12 lg:w-12" />
-          <span className="leading-tight">
-            <span className="block text-base font-bold lg:text-lg">The Power Genie</span>
-            <span className="block text-[0.7rem] font-bold uppercase tracking-[0.16em] text-[#67cfff]">Sunrun · Conference room</span>
-          </span>
-        </a>
-        <div className="mt-5 max-w-md lg:mt-auto lg:max-w-lg lg:pt-16">
-          <h2 className="m-0 hidden text-[clamp(2.25rem,3.6vw,3.4rem)] font-bold leading-[1.05] tracking-tight text-balance lg:block">
-            A brighter home starts <span className="text-[#67cfff]">with a conversation.</span>
-          </h2>
-          <p className="m-0 max-w-md text-[0.98rem] leading-relaxed text-[#D9E6F2] lg:mt-5 lg:text-[1.02rem]">
-            Horace or Rory will let you in. You do not need an account.
-          </p>
+    <div className="pg-conference pg-lobby-entry min-h-[100dvh] font-[family:var(--sw-font-body)]">
+      <main className="mx-auto flex min-h-[100dvh] w-full max-w-[500px] flex-col justify-start gap-4 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:justify-center sm:gap-5 sm:px-6 sm:pt-8">
+        <div className="flex items-center gap-3">
+          <img src="/assets/brand/power-genie-icon.png" alt="" className="h-10 w-10 rounded-xl bg-white/10 object-cover" />
+          <div className="leading-tight">
+            <p className="m-0 font-bold text-white">The Power Genie</p>
+            <p className="m-0 mt-0.5 text-sm text-[#b7ddf5]">Sunrun conference room</p>
+          </div>
         </div>
-        <p className="mt-auto hidden pt-12 text-[0.8rem] text-[#8EAEC7] lg:block">The Power Genie by Sunrun · Houston</p>
-      </aside>
-      <main className="flex flex-1 items-start justify-center px-5 py-8 sm:items-center sm:px-8 lg:py-12">
-      <div className="pg-lobby-card w-full max-w-[480px]">
-        <p className="pg-desk-eyebrow">WELCOME TO THE POWER GENIE</p>
-        <h1 className="m-0 mt-2 text-[2rem] font-bold leading-tight tracking-tight">Join your solar consultation</h1>
-        {loading && <div className="mt-6"><Spinner /></div>}
-        {!token && <div className="mt-4"><Notice tone="error">This invite link is incomplete. Ask Horace or Rory for a new one.</Notice></div>}
-        {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
-        {customerName && !guestId && !denied && (
-          <form className="mt-5 grid gap-4" onSubmit={(event) => void knock(event)}>
-            <p className="m-0 text-[0.95rem] leading-relaxed text-hub-soft">
-              You are invited to a video call about {customerName}. Enter your name. Horace or Rory will let you in. You do not need an account.
-            </p>
-            <div>
-              <label htmlFor="guest-name" className={labelClass}>Your name</label>
-              <input id="guest-name" required maxLength={40} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} className={inputClass} />
-            </div>
-            <CameraChoice camera={camera} onChange={setCamera} />
-            <Button type="submit" variant="accent" className="w-full" disabled={camera === null}>
-              {camera === false ? <VideoOff className="h-4 w-4" /> : <Video className="h-4 w-4" />}
-              {camera === false ? 'Ask to join without video' : 'Ask to join'}
-            </Button>
-          </form>
-        )}
-        {denied && <div className="mt-5"><Notice tone="warn">The host did not let you in this time. Ask them for a new link if the call is still on.</Notice></div>}
-      </div>
+        <section className="pg-lobby-card w-full" aria-labelledby="guest-join-heading">
+          <h1 id="guest-join-heading" className="m-0 text-[clamp(1.6rem,5vw,2.15rem)] font-bold leading-tight tracking-tight">
+            Join your solar consultation
+          </h1>
+          {loading && <div className="mt-4 flex items-center gap-2 text-sm text-hub-soft" role="status"><Spinner />Checking your invitation…</div>}
+          {!token && <div className="mt-4"><Notice tone="error">This invite link is incomplete. Ask Horace or Rory for a new one.</Notice></div>}
+          {error && <div className="mt-4"><Notice tone="error">{error}</Notice></div>}
+          {validInvite && !guestId && !denied && (
+            <form className="mt-3 grid gap-4" onSubmit={(event) => void knock(event)}>
+              <p className="m-0 text-sm leading-relaxed text-hub-soft">
+                Horace or Rory will let you in. No account needed.
+              </p>
+              <div>
+                <label htmlFor="guest-name" className={labelClass}>Your name</label>
+                <input id="guest-name" required maxLength={40} autoComplete="name" placeholder="Enter your name" value={name} onChange={(event) => setName(event.target.value)} className={`${inputClass} text-base`} />
+              </div>
+              <CameraChoice camera={camera} onChange={setCamera} />
+              <Button type="submit" className="w-full" disabled={requesting || !name.trim()}>
+                {requesting ? 'Requesting access…' : 'Request to join'}
+              </Button>
+            </form>
+          )}
+          {denied && <div className="mt-5"><Notice tone="warn">The host did not let you in this time. Ask them for a new link if the call is still on.</Notice></div>}
+        </section>
       </main>
     </div>
   );
@@ -235,27 +225,27 @@ function WaitingRoomVideo() {
   );
 }
 
-function CameraChoice({ camera, onChange }: { camera: boolean | null; onChange: (next: boolean) => void }) {
+function CameraChoice({ camera, onChange }: { camera: boolean; onChange: (next: boolean) => void }) {
   return (
     <fieldset className="m-0 grid gap-2 border-0 p-0">
       <legend className={labelClass}>Camera</legend>
       <CameraOption
         selected={camera === true}
         label="Use my camera"
-        detail="Horace and Rory can see you. You can turn it off during the call."
+        detail="Turn it off anytime during the call."
         icon={<Video className="h-4 w-4" />}
       >
         <input type="radio" name="guest-camera" value="on" required checked={camera === true} onChange={() => onChange(true)} className="mt-1 h-4 w-4 accent-[#FF6B00]" />
       </CameraOption>
-      {camera === true && <CameraPreview />}
       <CameraOption
         selected={camera === false}
         label="Join without video"
-        detail="They can hear you. Your camera stays off until you turn it on."
+        detail="You can still talk during the call."
         icon={<VideoOff className="h-4 w-4" />}
       >
         <input type="radio" name="guest-camera" value="off" required checked={camera === false} onChange={() => onChange(false)} className="mt-1 h-4 w-4 accent-[#FF6B00]" />
       </CameraOption>
+      {camera && <CameraPreview />}
     </fieldset>
   );
 }
@@ -293,7 +283,7 @@ function CameraPreview() {
     let cancelled = false;
     const devices = navigator.mediaDevices;
     if (!devices?.getUserMedia) {
-      setProblem('This browser did not open the camera. You can still join without video.');
+      setProblem('Camera unavailable. Try allowing camera access or join without video.');
       return;
     }
     devices.getUserMedia({ video: true, audio: false }).then((next) => {
@@ -307,7 +297,7 @@ function CameraPreview() {
         void videoRef.current.play();
       }
     }).catch(() => {
-      if (!cancelled) setProblem('This browser did not open the camera. You can still join without video.');
+      if (!cancelled) setProblem('Camera unavailable. Try allowing camera access or join without video.');
     });
     return () => {
       cancelled = true;
@@ -317,7 +307,7 @@ function CameraPreview() {
 
   return (
     <div>
-      <video ref={videoRef} muted playsInline autoPlay aria-label="Camera preview" className="aspect-video w-full rounded-xl bg-black object-cover" />
+      <video ref={videoRef} muted playsInline autoPlay aria-label="Camera preview" className="aspect-video w-full rounded-xl bg-black object-contain" />
       <p className="m-0 mt-1 text-[0.8rem] text-hub-soft">{problem || 'This preview is only on your phone or computer. Nobody else sees it yet.'}</p>
     </div>
   );
