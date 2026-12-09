@@ -183,7 +183,7 @@
 
 /* In-call cockpit. The lobby and the host's room setup use their own layout. */
 .pg-flight-room {
-  --cockpit: url('/assets/conference/spaceship-cockpit-realistic.png');
+  --cockpit: url('/assets/conference/sunrise-cockpit.webp');
   --glass: #09131eeb;
   --rim: #ffffff36;
   --edge: clamp(12px, 2vw, 32px);

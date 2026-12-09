@@ -47,19 +47,25 @@ export function ConferenceCall({
   startWithCamera?: boolean;
   onLeave: () => void;
 }) {
-  const spaceshipSupported = !isHost || supportsBackgroundProcessors();
+  const backgroundSupported = supportsBackgroundProcessors();
+  const spaceshipSupported = !isHost || backgroundSupported;
   const roomOptions = React.useMemo(() => ({
     audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-    ...(isHost && { videoCaptureDefaults: {
+    ...((isHost || backgroundSupported) && { videoCaptureDefaults: {
       resolution: { width: 1280, height: 720, frameRate: 24 },
-      processor: spaceshipSupported ? BackgroundProcessor({ mode: 'virtual-background', imagePath: new URL('/assets/conference/orbital-lounge.webp', window.location.origin).href }) : {
+      processor: backgroundSupported ? BackgroundProcessor({
+        mode: 'virtual-background',
+        imagePath: new URL(isHost
+          ? '/assets/conference/orbital-lounge.webp'
+          : '/assets/conference/earthside-solar.webp', window.location.origin).href,
+      }) : {
         name: 'spaceship-unavailable',
         async init() { throw new Error('This browser cannot separate the host from the camera background.'); },
         async restart() { throw new Error('Spaceship camera unavailable.'); },
         async destroy() {},
       },
     } }),
-  }), [isHost, spaceshipSupported]);
+  }), [isHost, backgroundSupported]);
   const [side, setSide] = useState<'call' | 'proposal' | 'chat' | 'guide'>('call');
   const [presentMode, setPresentMode] = useState<'off' | 'proposal'>('off');
   const [copied, setCopied] = useState(false);
