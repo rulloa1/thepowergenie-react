@@ -215,6 +215,10 @@
 .pg-flight-room .lk-participant-tile[data-lk-source='camera'] .lk-participant-placeholder {
   background: #071220 var(--cockpit) center / cover;
 }
+.pg-flight-room[data-room-view='host'] .lk-participant-tile[data-lk-source='camera'][data-lk-local-participant='false'],
+.pg-flight-room[data-room-view='guest'] .lk-participant-tile[data-lk-source='camera'][data-lk-local-participant='true'] {
+  --cockpit: url('/assets/conference/earthside-solar.webp');
+}
 .pg-flight-room .lk-participant-metadata { bottom: max(5rem, 10dvh); left: var(--edge); }
 .pg-flight-room .pg-call-status { position: static; min-height: 0; padding: 0; z-index: auto; }
 .pg-flight-title {
