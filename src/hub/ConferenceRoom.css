@@ -138,7 +138,7 @@
 
 .pg-view-switch { align-self: flex-start; min-height: 44px; color: #b6edff; padding: 0 .75rem; }
 .pg-host-stage { flex: 1 1 0; min-height: 0; display: grid; place-items: center; container-type: size; background: #050c16; }
-.pg-host-scene { position: relative; isolation: isolate; width: min(100%, 179.1667cqh); aspect-ratio: 1376 / 768; background: url('/assets/conference/orbital-lounge.webp') center / contain no-repeat; }
+.pg-host-scene { position: relative; isolation: isolate; width: min(100%, 177.7778cqh); aspect-ratio: 16 / 9; background: url('/assets/conference/sunrise-cockpit.webp') center / contain no-repeat; }
 .pg-host-scene p { position: absolute; bottom: 5%; left: 50%; transform: translateX(-50%); margin: 0; width: max-content; max-width: 90%; text-align: center; padding: .35em .85em; border: 1px solid #628ca4; border-radius: .65rem; background: #081626ee; color: #ecfaff; font-weight: 650; font-size: clamp(.8rem, 2.5cqw, 1.35rem); }
 .pg-host-scene[data-waiting='true'] {
   background: linear-gradient(0deg, #06111bd9, #06111b99), url('/assets/conference/solar-studio.webp') center / cover;
