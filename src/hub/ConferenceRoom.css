@@ -180,3 +180,95 @@
 .pg-presentation-pip {
   pointer-events: auto;
 }
+
+/* In-call cockpit. The lobby and the host's room setup use their own layout. */
+.pg-flight-room {
+  --cockpit: url('/assets/conference/spaceship-cockpit-realistic.png');
+  --glass: #09131eeb;
+  --rim: #ffffff36;
+  --edge: clamp(12px, 2vw, 32px);
+  isolation: isolate;
+  background: #09131e var(--cockpit) center / cover;
+}
+.pg-flight-room > .pg-conference-header {
+  position: absolute; inset: var(--edge) var(--edge) auto; z-index: 30;
+  padding: 0; background: transparent; border: 0; pointer-events: none;
+}
+.pg-flight-brands, .pg-flight-room > header > button, .pg-flight-rail,
+.pg-flight-room .lk-control-bar, .pg-flight-drawer, .pg-flight-room .pg-call-audio summary {
+  background: var(--glass); border: 1px solid var(--rim);
+  box-shadow: 0 5px 24px #0005; backdrop-filter: blur(16px);
+}
+.pg-flight-brands, .pg-flight-room > header > button {
+  pointer-events: auto; border-radius: 999px; padding: .45rem 1rem; color: white;
+}
+.pg-flight-room .pg-room-content { gap: 0; padding: 0; }
+.pg-flight-room .pg-call { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.pg-flight-room .lk-grid-layout { padding: 0; }
+.pg-flight-room .lk-participant-tile { border: 0; border-radius: 0; }
+.pg-flight-room .lk-participant-tile[data-lk-source='camera'],
+.pg-flight-room .lk-participant-tile[data-lk-source='camera'] .lk-participant-placeholder {
+  background: #071220 var(--cockpit) center / cover;
+}
+.pg-flight-room .lk-participant-metadata { bottom: max(5rem, 10dvh); left: var(--edge); }
+.pg-flight-room .pg-call-status { position: static; min-height: 0; padding: 0; z-index: auto; }
+.pg-flight-title {
+  position: absolute; z-index: 5; left: var(--edge); bottom: 23%; max-width: min(65vw, 46rem);
+  pointer-events: none; text-shadow: 0 2px 8px #000, 0 4px 36px #000;
+  color: white; overflow-wrap: anywhere;
+}
+.pg-flight-title > p { margin: 0; letter-spacing: .18em; text-transform: uppercase; font-size: .82rem; font-weight: 750; }
+.pg-flight-title h2 { margin: .15em 0; font-size: clamp(2rem, 4vw, 4.5rem); line-height: 1; letter-spacing: -.045em; }
+.pg-flight-title .pg-connection { color: white; }
+.pg-flight-room .pg-call-audio { position: absolute; z-index: 25; right: var(--edge); top: calc(var(--edge) + 3.4rem); }
+.pg-flight-room .pg-call-audio summary { border-radius: 999px; min-height: 40px; color: white; }
+.pg-flight-room .pg-view-switch { position: absolute; z-index: 10; top: 5rem; left: var(--edge); border-radius: 2rem; background: var(--glass); }
+.pg-flight-room .pg-host-stage, .pg-flight-room .pg-host-scene { width: 100%; height: 100%; background-size: cover; }
+.pg-flight-room .lk-control-bar {
+  position: absolute; z-index: 12; left: 50%; bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%); width: max-content; max-width: calc(100% - 1rem);
+  padding: .45rem; min-height: 0; border-radius: 1.7rem; gap: .3rem;
+}
+.pg-flight-room .lk-control-bar .lk-button { border-radius: 1rem; }
+.pg-flight-rail {
+  position: absolute; z-index: 21; top: 50%; right: var(--edge); transform: translateY(-50%);
+  display: grid; overflow: hidden; border-radius: 1.3rem; padding: .25rem;
+}
+.pg-flight-rail button { display: grid; place-items: center; gap: .15rem; min-width: 4rem; min-height: 3.65rem; font-size: .75rem; }
+.pg-flight-rail svg { width: 1.15rem; height: 1.15rem; }
+.pg-flight-rail button:hover, .pg-flight-rail [aria-pressed='true'] { color: #ffcf89; background: #ffffff15; }
+.pg-flight-room .pg-flight-drawer {
+  position: absolute; z-index: 23; right: calc(var(--edge) + 5rem); top: 18%; bottom: 16%;
+  width: min(24rem, 80vw); display: flex; flex-direction: column; border-radius: 1.25rem;
+  background: var(--glass); overflow: hidden;
+}
+.pg-flight-room .pg-flight-drawer[hidden] { display: none; }
+.pg-flight-panel-heading { display: flex; align-items: center; justify-content: space-between; padding: .5rem 1rem; border-bottom: 1px solid var(--rim); }
+.pg-flight-panel-heading button { display: grid; place-items: center; width: 44px; height: 44px; }
+.pg-flight-room .pg-conference-queue { position: absolute; z-index: 26; top: 7.8rem; left: var(--edge); width: min(22rem, 88vw); background: var(--glass); border-radius: 1rem; }
+.pg-flight-room .pg-device-notice { position: relative; z-index: 28; margin: 5.5rem var(--edge) 0; }
+.pg-flight-room:has(.lk-participant-media-video, .pg-presentation-stage, .lk-participant-tile:nth-child(2)) .pg-flight-title { display: none; }
+.pg-flight-room:has(.pg-presentation-stage) .pg-presentation-stage { margin: 8rem 6rem 5rem 1rem; }
+.pg-flight-room:has(.lk-chat) .lk-chat { position: relative; z-index: 24; }
+@media (max-width: 760px), (max-height: 540px) {
+  .pg-flight-room { --edge: 10px; }
+  .pg-flight-brands { gap: .4rem; padding: .35rem .65rem; }
+  .pg-flight-brands .pg-sunrun { display: inline; font-size: 1rem; padding-left: .45rem; }
+  .pg-flight-room .pg-call-audio { top: 4rem; }
+  .pg-flight-room .pg-audio-settings summary { font-size: .75rem; }
+  .pg-flight-title { bottom: 26%; }
+  .pg-flight-room .pg-flight-drawer { inset: 7.5rem .5rem max(6.5rem, 17dvh); width: auto; }
+  .pg-flight-room .lk-control-bar { width: max-content; gap: 2px; padding: .25rem; }
+  .pg-flight-room .lk-control-bar .lk-button { min-height: 44px; padding: .4rem; }
+  .pg-flight-room .pg-view-switch { top: 7rem; }
+  .pg-flight-room:has(.pg-presentation-stage) .pg-presentation-stage { margin: 7rem 0 6rem; }
+}
+@media (max-height: 480px) {
+  .pg-flight-room .pg-flight-drawer { inset: .5rem 5.5rem .5rem 1rem; z-index: 32; }
+  .pg-flight-title { bottom: 25%; }
+  .pg-flight-room .pg-call-audio { right: 6rem; }
+}
+
+.pg-flight-room .pg-presentation-stage + .lk-video-conference,
+.pg-flight-room .pg-host-stage + .lk-video-conference { overflow: visible; }
+.pg-flight-room:has(.pg-presentation-stage) .pg-flight-title { display: none; }
