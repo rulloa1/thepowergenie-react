@@ -731,27 +731,29 @@ export function ConferenceSheet({
   customerName,
   sample,
   initialInvitePath = null,
+  initialJoin = null,
   onClose,
 }: {
   customerId: string;
   customerName: string;
   sample: boolean;
   initialInvitePath?: string | null;
+  initialJoin?: JoinInfo | null;
   onClose: () => void;
 }) {
   const [configured, setConfigured] = useState<boolean | null>(sample ? false : null);
   const [problem, setProblem] = useState<ConferenceProblem | null>(null);
   const [invitePath, setInvitePath] = useState<string | null>(initialInvitePath);
-  const [join, setJoin] = useState<JoinInfo | null>(null);
+  const [join, setJoin] = useState<JoinInfo | null>(initialJoin);
   const [wrapUp, setWrapUp] = useState(false);
-  const [hostCamera, setHostCamera] = useState(true);
+  const [hostCamera, setHostCamera] = useState(initialJoin === null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   useEffect(() => lockPageScroll(), []);
 
   useEffect(() => {
-    if (sample) return;
+    if (sample || initialJoin) return;
     conferenceApi.status().then((result) => {
       setConfigured(result.configured);
       setProblem(classifyConferenceProblem(result));
@@ -761,7 +763,7 @@ export function ConferenceSheet({
       setProblem(classifyConferenceProblem({ configured: false, error: reason.message }));
       setError(reason.message);
     });
-  }, [sample]);
+  }, [sample, initialJoin]);
 
   const start = async () => {
     setBusy(true);
