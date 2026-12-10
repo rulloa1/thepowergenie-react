@@ -18,6 +18,7 @@ import './conference.css';
 import CallWrapUp from './CallWrapUp';
 import ConferenceChatAlert from './ConferenceChatAlert';
 import ConferenceGuide from './ConferenceGuide';
+import EsiIdUsageLookup from '../components/dashboard/EsiIdUsageLookup';
 import { BackgroundProcessor, supportsBackgroundProcessors } from '@livekit/track-processors';
 import { Copy, FileText, MessageSquare, Sparkles, Video, X } from 'lucide-react';
 import { lockPageScroll } from '../lib/scrollLock';
@@ -209,6 +210,9 @@ export function ConferenceCall({
                 <h3 className="m-0 text-sm font-bold">No proposal linked yet</h3>
                 <p className="mb-0 mt-2 text-sm leading-relaxed text-hub-soft">Your host can share their screen to review the proposal. Signing happens in Sunrun’s packet.</p>
               </div>
+            )}
+            {isHost && customerId && (
+              <EsiIdUsageLookup key={`smt:${customerId}`} customerId={customerId} compact />
             )}
           </div>
           {isHost && customerId && (

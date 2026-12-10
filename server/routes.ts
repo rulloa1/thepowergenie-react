@@ -22,6 +22,7 @@ import { handleConference } from './conference.js'
 import { handleHubAccess } from './hub-access.js'
 import { handleTeslaLive, handleTeslaHistory } from './tesla.js'
 import { handleSequenceStatus, handleSequenceStart, handleSequencePause, handleSequenceResume, handleUnsubscribe } from './sequence.js'
+import { handleSmtLookup } from './smt/lookup.js'
 
 const TEN_MINUTES = 10 * 60 * 1000
 
@@ -239,7 +240,7 @@ export async function handleInvite(request: Request): Promise<Response> {
 
 
 /** One function serves every assistant route. The widget calls /api/assistant?route=. */
-const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume'])
+const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume'])
 
 function assistantRoute(url: URL): string {
   if (url.pathname === '/api/assistant') {
@@ -291,6 +292,7 @@ export async function handleApi(request: Request): Promise<Response> {
     if (pathname === '/api/invite' && request.method === 'POST') return await handleInvite(request)
     if (pathname === '/api/workflow') return await handleWorkflow(request, url)
     if (pathname === '/api/conference') return await handleConference(request, url)
+    if (pathname === '/api/smt') return await handleSmtLookup(request, url)
     if (pathname === '/api/proposal' && (request.method === 'GET' || request.method === 'POST')) return await handleProposalPage(request, url)
     if (pathname === '/api/tesla/live' && request.method === 'GET') return handleTeslaLive(request)
     if (pathname === '/api/tesla/history' && request.method === 'GET') return handleTeslaHistory()
