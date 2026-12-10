@@ -31,6 +31,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import EsiIdUsageLookup from '../components/dashboard/EsiIdUsageLookup';
 import { HTML_PREVIEW_SANDBOX, isHtmlObjectPath, openHtmlBlob, readSignedHtml } from './htmlDocument';
 import {
   canPreviewObject,
@@ -819,6 +820,7 @@ export default function LeadsTab({
           pastDue: draft.pastDue ? Number(draft.pastDue) : null,
           stage: draft.stage || editor.lead.stage,
           notes: draft.notes.trim() || null,
+          usageHistory: draft.usageHistory || null,
         });
       }
       setSaving(false);
@@ -1350,6 +1352,30 @@ export default function LeadsTab({
                 <div className="mt-3">
                   <p className="m-0 mb-1 text-[0.72rem] font-semibold uppercase tracking-wide text-hub-soft">Usage history</p>
                   <UsageHistory points={lead.usageHistory} />
+                  {lead.source === 'customer' && !lead.archived && (
+                    <div className="mt-3">
+                      <EsiIdUsageLookup
+                        key={`lead-smt:${lead.id}`}
+                        customerId={lead.id}
+                        initialEsiId={lead.esiid}
+                        initialMeterNumber={lead.meterNumber}
+                        initialEmail={lead.email}
+                        initialUsageHistory={lead.usageHistory}
+                        demo={feed.sample}
+                        onUsageLoaded={({ esiId, meterNumber, usageHistory }) => {
+                          const avgMonthlyKwh = usageHistory.length
+                            ? Math.round(usageHistory.reduce((sum, p) => sum + p.kwh, 0) / usageHistory.length)
+                            : lead.avgMonthlyKwh;
+                          feed.updateLead?.(lead.id, {
+                            esiid: esiId,
+                            ...(meterNumber ? { meterNumber } : {}),
+                            ...(usageHistory.length ? { usageHistory, avgMonthlyKwh } : {}),
+                          });
+                          if (!feed.sample) feed.refresh();
+                        }}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {lead.source === 'customer' && !lead.archived && (
@@ -1470,6 +1496,8 @@ export default function LeadsTab({
         <LeadForm
           mode={editor.mode}
           lead={editor.lead}
+          customerId={editor.mode === 'edit' && editor.lead?.source === 'customer' ? editor.lead.id : undefined}
+          demo={feed.sample}
           busy={saving}
           error={formError}
           onClose={() => { if (!saving) setEditor(null); }}

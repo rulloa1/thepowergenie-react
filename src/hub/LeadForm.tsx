@@ -2,8 +2,10 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { BillFields } from '../../shared/types';
+import { validateEsiId } from '../lib/esiId';
 import { lockPageScroll } from '../lib/scrollLock';
 import { readLeadBill } from './leadActions';
+import { smtApi } from './smtApi';
 import {
   LEAD_STAGES,
   applyBillToDraft,
@@ -36,6 +38,8 @@ function Field({
 export default function LeadForm({
   mode,
   lead,
+  customerId,
+  demo = false,
   busy,
   error,
   onClose,
@@ -43,6 +47,8 @@ export default function LeadForm({
 }: {
   mode: 'create' | 'edit';
   lead: LeadSnapshot | null;
+  customerId?: string;
+  demo?: boolean;
   busy: boolean;
   error: string | null;
   onClose: () => void;
@@ -54,6 +60,9 @@ export default function LeadForm({
   const [file, setFile] = useState<File | null>(null);
   const [reading, setReading] = useState(false);
   const [billNote, setBillNote] = useState<string | null>(null);
+  const [fetchingSmt, setFetchingSmt] = useState(false);
+  const [smtNote, setSmtNote] = useState<string | null>(null);
+  const [smtError, setSmtError] = useState<string | null>(null);
 
   useEffect(() => lockPageScroll(), []);
 
@@ -87,6 +96,55 @@ export default function LeadForm({
     }
     setDraft((current) => applyBillToDraft(current, read.fields as BillFields));
     setBillNote(read.warning || 'Numbers filled from the bill. Change anything that looks wrong before saving.');
+  };
+
+  const onFetchSmt = async () => {
+    const validEsi = validateEsiId(draft.esiid);
+    if (!validEsi) {
+      setSmtError('Enter a 17 to 22 digit ESI ID first.');
+      setSmtNote(null);
+      return;
+    }
+    setSmtError(null);
+    setSmtNote(null);
+    const validCustomerId = customerId && !customerId.startsWith('demo-') && !customerId.startsWith('draft-')
+      ? customerId
+      : undefined;
+    if (demo || customerId?.startsWith('demo-')) {
+      setSmtNote(`Sample mode: ESI ID ${validEsi} validated. Sign in with live Smart Meter Texas credentials to pull 12-month usage.`);
+      return;
+    }
+    setFetchingSmt(true);
+    try {
+      const data = await smtApi.lookup({
+        esiId: validEsi,
+        customerId: validCustomerId,
+        meterNumber: draft.meterNumber.trim() || undefined,
+        email: draft.email.trim() || undefined,
+      });
+      setDraft((current) => {
+        const nextHistory = data.usageHistory.length ? data.usageHistory : current.usageHistory;
+        const avg = nextHistory?.length
+          ? String(Math.round(nextHistory.reduce((sum, p) => sum + p.kwh, 0) / nextHistory.length))
+          : current.avgMonthlyKwh;
+        return {
+          ...current,
+          esiid: data.esiId || validEsi,
+          meterNumber: data.meterNumber || current.meterNumber,
+          usageHistory: nextHistory,
+          avgMonthlyKwh: avg,
+        };
+      });
+      if (data.usageHistory.length) {
+        setSmtNote(`Loaded ${data.usageHistory.length} months (${data.totalKwh?.toLocaleString('en-US') ?? ''} kWh total).`);
+      } else if (data.message) {
+        setSmtNote(data.message);
+      }
+    } catch (reason) {
+      setSmtError(reason instanceof Error ? reason.message : 'Smart Meter Texas lookup failed.');
+    } finally {
+      setFetchingSmt(false);
+    }
   };
 
   const title = mode === 'create' ? 'Add a lead' : 'Edit lead';
@@ -163,6 +221,20 @@ export default function LeadForm({
                 <input id="lead-puct" inputMode="numeric" value={draft.repPuctCertificate} onChange={set('repPuctCertificate')} className={inputClass} autoComplete="off" />
               </Field>
             </div>
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hub-line bg-hub-muted px-3 py-2.5">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={fetchingSmt || busy}
+                onClick={() => void onFetchSmt()}
+                className="min-h-[38px] px-3 text-[0.82rem]"
+              >
+                {fetchingSmt ? <Spinner className="h-4 w-4" /> : 'Get 12-month usage from ESI ID'}
+              </Button>
+              <span className="text-[0.78rem] text-hub-soft">Pulls Smart Meter Texas usage for the ESI ID above.</span>
+            </div>
+            {smtError && <Notice tone="error">{smtError}</Notice>}
+            {smtNote && !smtError && <Notice tone={smtNote.startsWith('Loaded') ? 'success' : 'info'}>{smtNote}</Notice>}
             <div className="grid gap-3 sm:grid-cols-2">
               <Field id="lead-kwh" label="kWh this period">
                 <input id="lead-kwh" inputMode="decimal" value={draft.kwh} onChange={set('kwh')} className={inputClass} autoComplete="off" />
@@ -214,7 +286,7 @@ export default function LeadForm({
           </div>
           <div className="flex flex-col gap-2 border-t border-hub-line bg-hub-muted px-4 py-3 sm:flex-row sm:justify-end">
             <Button type="button" variant="ghost" onClick={onClose} disabled={busy} className="w-full sm:w-auto">Cancel</Button>
-            <Button type="submit" variant="accent" disabled={busy || reading} className="w-full sm:w-auto">
+            <Button type="submit" variant="accent" disabled={busy || reading || fetchingSmt} className="w-full sm:w-auto">
               {busy ? <Spinner className="h-4 w-4" /> : mode === 'create' ? 'Save lead' : 'Save changes'}
             </Button>
           </div>
