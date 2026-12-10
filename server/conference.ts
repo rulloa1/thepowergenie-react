@@ -205,6 +205,13 @@ async function roomByInvite(token: string): Promise<RoomRow> {
   return row
 }
 
+async function roomForHost(customerId: string, path: unknown): Promise<RoomRow> {
+  const token = typeof path === 'string' && path.startsWith('/room/') ? path.slice('/room/'.length) : ''
+  const room = await roomByInvite(token)
+  if (room.customer_id !== customerId) throw new HttpError(404, 'That invite link is not valid.')
+  return room
+}
+
 async function guestInRoom(room: RoomRow, guestId: string): Promise<GuestRow> {
   if (!GUEST_ID.test(guestId)) throw new HttpError(404, 'That invite link is not valid.')
   const row = await selectOne<GuestRow>(
@@ -427,8 +434,7 @@ export async function handleConference(request: Request, url: URL): Promise<Resp
 
   if (action === 'queue' && request.method === 'GET') {
     const customer = await customerOrThrow(url.searchParams.get('customerId') || '')
-    const room = await activeRoom(customer.id)
-    if (!room) return json({ guests: [], invitePath: null })
+    const room = await roomForHost(customer.id, url.searchParams.get('invitePath'))
     const guests = await selectRows<GuestRow>(
       'hub_conference_guests',
       { room_id: `eq.${room.id}`, status: 'eq.waiting' },
@@ -465,8 +471,7 @@ export async function handleConference(request: Request, url: URL): Promise<Resp
   }
 
   if (action === 'admit' || action === 'decline') {
-    const room = await activeRoom(customer.id)
-    if (!room) throw new HttpError(404, 'Start a room before admitting someone.')
+    const room = await roomForHost(customer.id, body.invitePath)
     const guestId = typeof body.guestId === 'string' ? body.guestId : ''
     const guest = await guestInRoom(room, guestId)
     if (guest.status !== 'waiting') return json({ ok: true, status: guest.status })
@@ -477,8 +482,9 @@ export async function handleConference(request: Request, url: URL): Promise<Resp
 
   if (action !== 'start' && action !== 'host') throw new HttpError(404, 'Not found.')
 
-  let room = await activeRoom(customer.id)
-  if (!room && action === 'host') throw new HttpError(404, 'Start a room before joining as host.')
+  let room = action === 'host'
+    ? await roomForHost(customer.id, body.invitePath)
+    : await activeRoom(customer.id)
   if (!room) {
     const livekitRoom = newRoomName()
     await ensureRoom(livekitRoom)

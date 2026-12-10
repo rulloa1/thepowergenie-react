@@ -179,7 +179,7 @@ export function ConferenceCall({
             </LiveKitRoom>
           </div>
         </div>
-          {isHost && customerId && <div className="pg-conference-queue max-h-[28dvh] shrink-0 overflow-y-auto empty:hidden"><WaitingList customerId={customerId} /></div>}
+          {isHost && customerId && <div className="pg-conference-queue max-h-[28dvh] shrink-0 overflow-y-auto empty:hidden"><WaitingList customerId={customerId} invitePath={join.invitePath} /></div>}
         <aside aria-label="Room tools panel" hidden={side === 'call'} className="pg-conference-sidebar pg-flight-drawer">
           <header className="pg-flight-panel-heading"><strong>{side === 'proposal' ? 'Proposal' : side === 'guide' ? 'AI guide' : 'Team chat'}</strong><button type="button" aria-label="Close panel" onClick={() => setSide('call')}><X size={20} /></button></header>
           <div className={`min-h-0 flex-1 flex-col overflow-y-auto ${side === 'chat' || side === 'guide' ? 'hidden' : 'flex'} ${side === 'call' ? 'max-lg:hidden' : ''}`}>
@@ -624,17 +624,17 @@ function HostChat() {
   return <ChatTab profile={profile} />;
 }
 
-function WaitingList({ customerId }: { customerId: string }) {
+function WaitingList({ customerId, invitePath }: { customerId: string; invitePath: string }) {
   const [guests, setGuests] = useState<WaitingGuest[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = () => {
-    conferenceApi.queue(customerId).then((result) => { setGuests(result.guests); setError(null); }).catch((reason: Error) => setError(reason.message));
+    conferenceApi.queue(customerId, invitePath).then((result) => { setGuests(result.guests); setError(null); }).catch((reason: Error) => setError(reason.message));
   };
   useEffect(() => {
     load();
     const timer = window.setInterval(load, 3000);
     return () => window.clearInterval(timer);
-  }, [customerId]);
+  }, [customerId, invitePath]);
   if (!guests.length && !error) return null;
   return (
     <div className="border-b border-hub-line p-3">
@@ -648,8 +648,8 @@ function WaitingList({ customerId }: { customerId: string }) {
               <span className="block text-[0.75rem] text-hub-soft">{guest.camera === false ? 'No video' : 'Camera on'}</span>
             </span>
             <span className="flex gap-1">
-              <Button type="button" variant="accent" className="min-h-11 px-3 text-[0.8rem]" onClick={() => void conferenceApi.admit(customerId, guest.id).then(load)}>Let in</Button>
-              <Button type="button" variant="ghost" className="min-h-11 px-3 text-[0.8rem]" onClick={() => void conferenceApi.decline(customerId, guest.id).then(load)}>Not now</Button>
+              <Button type="button" variant="accent" className="min-h-11 px-3 text-[0.8rem]" onClick={() => void conferenceApi.admit(customerId, guest.id, invitePath).then(load).catch((reason: Error) => setError(reason.message))}>Let in</Button>
+              <Button type="button" variant="ghost" className="min-h-11 px-3 text-[0.8rem]" onClick={() => void conferenceApi.decline(customerId, guest.id, invitePath).then(load).catch((reason: Error) => setError(reason.message))}>Not now</Button>
             </span>
           </li>
         ))}
@@ -709,10 +709,11 @@ export function ConferenceSheet({
   };
 
   const host = async () => {
+    if (!invitePath) return;
     setBusy(true);
     setError(null);
     try {
-      setJoin(await conferenceApi.host(customerId));
+      setJoin(await conferenceApi.host(customerId, invitePath));
     } catch (reason) {
       setError(reason instanceof ConferenceError ? reason.message : 'Could not join the room.');
     } finally {
@@ -770,7 +771,7 @@ export function ConferenceSheet({
                     {busy ? <Spinner className="h-4 w-4" /> : <Video className="h-4 w-4" />} Join as host
                   </Button>
                 </div>
-                <WaitingList customerId={customerId} />
+                <WaitingList customerId={customerId} invitePath={invitePath} />
               </>
             )}
           </div>
