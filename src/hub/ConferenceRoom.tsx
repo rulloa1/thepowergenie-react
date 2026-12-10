@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   LiveKitRoom,
   VideoConference,
@@ -147,6 +148,7 @@ export function ConferenceCall({
               onMediaDeviceFailure={(failure, kind) => setDeviceNote(deviceFailureCopy(failure, kind))}
               onDisconnected={(reason) => {
                 if (reason === DisconnectReason.CLIENT_INITIATED) onLeave();
+                else if (reason === DisconnectReason.ROOM_DELETED) setConnectionNote('The host ended this room.');
                 else setConnectionNote('The video connection closed.');
               }}
               style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}
@@ -175,7 +177,9 @@ export function ConferenceCall({
                   onExit={() => setPresentMode('off')}
                 />
               )}
-              {isHost ? <VideoConference /> : <GuestConference />}
+              {isHost && customerId ? (
+                <HostConference customerId={customerId} invitePath={join.invitePath} onEnd={onLeave} />
+              ) : isHost ? <VideoConference /> : <GuestConference />}
             </LiveKitRoom>
           </div>
         </div>
@@ -223,6 +227,70 @@ export function ConferenceCall({
         </aside>
       </div>
     </div>
+  );
+}
+
+function HostConference({ customerId, invitePath, onEnd }: {
+  customerId: string;
+  invitePath: string;
+  onEnd: () => void;
+}) {
+  const [controlBar, setControlBar] = useState<Element | null>(null);
+  const [ending, setEnding] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const attachControlBar = React.useCallback((element: HTMLDivElement | null) => {
+    // Keep LiveKit's built-in media, chat, and Leave controls in the same toolbar.
+    setControlBar(element?.querySelector('.lk-control-bar') ?? null);
+  }, []);
+
+  async function endRoom() {
+    setEnding(true);
+    setError(null);
+    try {
+      await conferenceApi.end(customerId, invitePath);
+      dialog.current?.close();
+      onEnd();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not end this room. Try again.');
+      setEnding(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="contents" ref={attachControlBar}><VideoConference /></div>
+      {controlBar && createPortal(
+        <button
+          type="button"
+          className="lk-button pg-end-room-button"
+          onClick={() => {
+            setError(null);
+            dialog.current?.showModal();
+          }}
+        >
+          End room
+        </button>,
+        controlBar,
+      )}
+      <dialog
+        ref={dialog}
+        aria-labelledby="pg-end-room-title"
+        aria-describedby="pg-end-room-description"
+        className="m-auto w-[calc(100%_-_2rem)] max-w-sm rounded-2xl border border-hub-line bg-hub-surface p-5 text-hub-ink backdrop:bg-black/60"
+        onCancel={(event) => { if (ending) event.preventDefault(); }}
+      >
+        <h2 id="pg-end-room-title" className="m-0 text-lg font-bold">End room?</h2>
+        <p id="pg-end-room-description" className="my-3 text-sm text-hub-soft">This ends the call for everyone and closes the invite.</p>
+        {error && <Notice tone="error">{error}</Notice>}
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="ghost" autoFocus disabled={ending} onClick={() => dialog.current?.close()}>Cancel</Button>
+          <Button type="button" variant="danger" disabled={ending} onClick={() => void endRoom()}>
+            {ending ? 'Ending room…' : 'Confirm end room'}
+          </Button>
+        </div>
+      </dialog>
+    </>
   );
 }
 
