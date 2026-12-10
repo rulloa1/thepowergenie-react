@@ -16,7 +16,7 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
   const customers = leads.filter((lead) => lead.source === 'customer' && !lead.archived);
   const [rooms, setRooms] = useState<ActiveRoom[]>([]);
   const [note, setNote] = useState<{ title: string; body: string } | null>(null);
-  const [pick, setPick] = useState<Lead | null>(null);
+  const [pick, setPick] = useState<{ lead: Lead; invitePath?: string } | null>(null);
 
   useEffect(() => {
     if (sample) return;
@@ -72,7 +72,7 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
           {rooms.map((room) => {
             const lead = customers.find((item) => item.id === room.customerId) || leads.find((item) => item.id === room.customerId);
             return (
-              <li key={room.customerId} className="flex flex-col gap-3 rounded-2xl border border-hub-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <li key={room.invitePath} className="flex flex-col gap-3 rounded-2xl border border-hub-line px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="m-0 text-lg font-bold text-hub-ink">{room.customerName}</p>
                   <p className="m-0 mt-1 text-base text-hub-soft">Room is open</p>
@@ -80,7 +80,7 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
                 <ConferenceRoomButton
                   className="w-full sm:w-auto"
                   onClick={() => {
-                    if (lead) setPick(lead);
+                    if (lead) setPick({ lead, invitePath: room.invitePath });
                   }}
                 />
               </li>
@@ -100,7 +100,7 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
                 <p className="m-0 text-lg font-bold text-hub-ink">{lead.name}</p>
                 <p className="m-0 mt-1 text-base text-hub-soft">{lead.address || 'No address yet'}</p>
               </div>
-              <ConferenceRoomButton className="w-full sm:w-auto" onClick={() => setPick(lead)} />
+              <ConferenceRoomButton className="w-full sm:w-auto" onClick={() => setPick({ lead })} />
             </li>
           ))}
         </ul>
@@ -109,8 +109,9 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
       {pick && (
         <Suspense fallback={null}>
           <ConferenceSheet
-            customerId={pick.id}
-            customerName={pick.name}
+            customerId={pick.lead.id}
+            customerName={pick.lead.name}
+            initialInvitePath={pick.invitePath}
             sample={sample}
             onClose={() => setPick(null)}
           />
