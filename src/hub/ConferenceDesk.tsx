@@ -24,6 +24,23 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
   const roomListVersion = useRef(0);
   const [rejoining, setRejoining] = useState<string | null>(null);
   const [rejoinError, setRejoinError] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!copiedInvite) return;
+    const timeout = window.setTimeout(() => setCopiedInvite(null), 2500);
+    return () => window.clearTimeout(timeout);
+  }, [copiedInvite]);
+
+  async function copyInvite(room: ActiveRoom) {
+    const link = `${window.location.origin}${room.invitePath}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedInvite(room.invitePath);
+    } catch {
+      window.prompt('Copy this invite link', link);
+    }
+  }
 
   async function rejoinRoom(room: ActiveRoom) {
     setRejoining(room.invitePath);
@@ -139,6 +156,9 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
                       onClick={() => void rejoinRoom(room)}
                     >
                       {rejoining === room.invitePath ? 'Rejoining…' : 'Rejoin'}
+                    </Button>
+                    <Button type="button" variant="ghost" onClick={() => void copyInvite(room)}>
+                      <span aria-live="polite">{copiedInvite === room.invitePath ? 'Invite copied' : 'Copy invite'}</span>
                     </Button>
                     {lead && <ConferenceRoomButton onClick={() => setPick({ customerId: lead.id, customerName: lead.name, invitePath: room.invitePath })} />}
                     <Button
