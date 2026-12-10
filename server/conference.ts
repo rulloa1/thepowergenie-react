@@ -187,7 +187,7 @@ async function activeRoom(customerId: string): Promise<RoomRow | null> {
   }
 }
 
-async function roomByInvite(token: string): Promise<RoomRow> {
+async function roomByInvite(token: string, includeEnded = false): Promise<RoomRow> {
   if (!INVITE_TOKEN.test(token)) throw new HttpError(404, 'That invite link is not valid.')
   let row: RoomRow | null
   try {
@@ -200,14 +200,14 @@ async function roomByInvite(token: string): Promise<RoomRow> {
     if (missingTable(error)) throw new HttpError(503, 'Conference rooms are not set up in the database yet.')
     throw error
   }
-  if (!row || row.ended_at) throw new HttpError(404, 'That invite link is not valid.')
-  if (Date.parse(row.expires_at) <= Date.now()) throw new HttpError(410, 'This room has expired. Ask Horace or Rory for a new link.')
+  if (!row || (row.ended_at && !includeEnded)) throw new HttpError(404, 'That invite link is not valid.')
+  if (!includeEnded && Date.parse(row.expires_at) <= Date.now()) throw new HttpError(410, 'This room has expired. Ask Horace or Rory for a new link.')
   return row
 }
 
-async function roomForHost(customerId: string, path: unknown): Promise<RoomRow> {
+async function roomForHost(customerId: string, path: unknown, includeEnded = false): Promise<RoomRow> {
   const token = typeof path === 'string' && path.startsWith('/room/') ? path.slice('/room/'.length) : ''
-  const room = await roomByInvite(token)
+  const room = await roomByInvite(token, includeEnded)
   if (room.customer_id !== customerId) throw new HttpError(404, 'That invite link is not valid.')
   return room
 }
@@ -467,6 +467,24 @@ export async function handleConference(request: Request, url: URL): Promise<Resp
       done_at: body.dueAt ? null : now, done_by: body.dueAt ? null : member.id,
       done_by_name: body.dueAt ? null : member.fullName || member.email,
     }, true)
+    return json({ ok: true })
+  }
+
+  if (action === 'end') {
+    const room = await roomForHost(customer.id, body.invitePath, true)
+    if (room.ended_at) return json({ ok: true })
+
+    const env = livekitEnv()
+    if (!env) notConfigured()
+    const rooms = new RoomServiceClient(livekitHttpHost(env.url), env.apiKey, env.apiSecret)
+    try {
+      await rooms.deleteRoom(room.livekit_room)
+    } catch (error) {
+      // LiveKit can close an empty room before the dashboard invite expires.
+      const missing = isRecord(error) && (error.code === 'not_found' || error.status === 404)
+      if (!missing) throw new HttpError(502, 'Could not end the video call. Try again.')
+    }
+    await patchRows('hub_conference_rooms', { id: `eq.${room.id}`, ended_at: 'is.null' }, { ended_at: new Date().toISOString() })
     return json({ ok: true })
   }
 
