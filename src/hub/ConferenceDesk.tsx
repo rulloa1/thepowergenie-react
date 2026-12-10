@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { conferenceApi, type ActiveRoom } from './conferenceApi';
+import { conferenceApi, type ActiveRoom, type JoinInfo } from './conferenceApi';
 import { ConferenceRoomButton } from './ConferenceRoomButton';
 import type { Lead } from './useLeadFeed';
 import { Button, Notice, Spinner } from './ui';
@@ -16,12 +16,32 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
   const customers = leads.filter((lead) => lead.source === 'customer' && !lead.archived);
   const [rooms, setRooms] = useState<ActiveRoom[]>([]);
   const [note, setNote] = useState<{ title: string; body: string } | null>(null);
-  const [pick, setPick] = useState<{ lead: Lead; invitePath?: string } | null>(null);
+  const [pick, setPick] = useState<{ customerId: string; customerName: string; invitePath?: string; join?: JoinInfo } | null>(null);
 
   const [confirmEnd, setConfirmEnd] = useState<string | null>(null);
   const [ending, setEnding] = useState(false);
   const [endError, setEndError] = useState<string | null>(null);
   const roomListVersion = useRef(0);
+  const [rejoining, setRejoining] = useState<string | null>(null);
+  const [rejoinError, setRejoinError] = useState<string | null>(null);
+
+  async function rejoinRoom(room: ActiveRoom) {
+    setRejoining(room.invitePath);
+    setRejoinError(null);
+    try {
+      const join = await conferenceApi.host(room.customerId, room.invitePath);
+      setPick((current) => current ?? {
+        customerId: room.customerId,
+        customerName: room.customerName,
+        invitePath: room.invitePath,
+        join,
+      });
+    } catch (reason) {
+      setRejoinError(reason instanceof Error ? reason.message : 'Could not rejoin this room. Try again.');
+    } finally {
+      setRejoining(null);
+    }
+  }
 
   async function endRoom(room: ActiveRoom) {
     setEnding(true);
@@ -86,6 +106,7 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
       )}
 
       <h3 className="m-0 mt-8 text-lg font-bold text-hub-ink">Open rooms</h3>
+      {rejoinError && <div className="mt-3"><Notice tone="error">{rejoinError}</Notice></div>}
       {sample || rooms.length === 0 ? (
         <p className="m-0 mt-2 text-base text-hub-soft">No rooms open right now.</p>
       ) : (
@@ -111,11 +132,19 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
-                    {lead && <ConferenceRoomButton onClick={() => setPick({ lead, invitePath: room.invitePath })} />}
+                    <Button
+                      type="button"
+                      variant="accent"
+                      disabled={ending || rejoining !== null}
+                      onClick={() => void rejoinRoom(room)}
+                    >
+                      {rejoining === room.invitePath ? 'Rejoining…' : 'Rejoin'}
+                    </Button>
+                    {lead && <ConferenceRoomButton onClick={() => setPick({ customerId: lead.id, customerName: lead.name, invitePath: room.invitePath })} />}
                     <Button
                       type="button"
                       variant="ghost"
-                      disabled={ending}
+                      disabled={ending || rejoining !== null}
                       aria-label={`End room for ${room.customerName}`}
                       onClick={() => { setEndError(null); setConfirmEnd(room.invitePath); }}
                     >
@@ -140,7 +169,7 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
                 <p className="m-0 text-lg font-bold text-hub-ink">{lead.name}</p>
                 <p className="m-0 mt-1 text-base text-hub-soft">{lead.address || 'No address yet'}</p>
               </div>
-              <ConferenceRoomButton className="w-full sm:w-auto" onClick={() => setPick({ lead })} />
+              <ConferenceRoomButton className="w-full sm:w-auto" onClick={() => setPick({ customerId: lead.id, customerName: lead.name })} />
             </li>
           ))}
         </ul>
@@ -149,9 +178,10 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
       {pick && (
         <Suspense fallback={null}>
           <ConferenceSheet
-            customerId={pick.lead.id}
-            customerName={pick.lead.name}
+            customerId={pick.customerId}
+            customerName={pick.customerName}
             initialInvitePath={pick.invitePath}
+            initialJoin={pick.join}
             sample={sample}
             onClose={() => setPick(null)}
           />
