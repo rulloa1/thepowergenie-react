@@ -70,6 +70,8 @@ export const conferenceApi = {
   status: () => call<{ configured: boolean; problem?: 'database_key' | 'livekit' | null; error?: string }>('status', { auth: true }),
   rooms: () => call<{ rooms: ActiveRoom[] }>('rooms', { auth: true }),
   start: (customerId: string) => call<RoomInfo>('start', { method: 'POST', auth: true, body: { customerId } }),
+  end: (customerId: string, invitePath: string) =>
+    call<{ ok: true }>('end', { method: 'POST', auth: true, body: { customerId, invitePath } }),
   host: (customerId: string, invitePath: string) => call<JoinInfo>('host', { method: 'POST', auth: true, body: { customerId, invitePath } }),
   queue: (customerId: string, invitePath: string) => call<{ invitePath: string | null; guests: WaitingGuest[] }>('queue', { auth: true, query: { customerId, invitePath } }),
   admit: (customerId: string, guestId: string, invitePath: string) => call<{ ok: true }>('admit', { method: 'POST', auth: true, body: { customerId, guestId, invitePath } }),

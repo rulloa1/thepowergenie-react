@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { conferenceApi, type ActiveRoom } from './conferenceApi';
 import { ConferenceRoomButton } from './ConferenceRoomButton';
 import type { Lead } from './useLeadFeed';
-import { Notice, Spinner } from './ui';
+import { Button, Notice, Spinner } from './ui';
 import { classifyConferenceProblem, conferenceProblemCopy } from './conferenceSetup';
 import './conference.css';
 
@@ -18,6 +18,26 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
   const [note, setNote] = useState<{ title: string; body: string } | null>(null);
   const [pick, setPick] = useState<{ lead: Lead; invitePath?: string } | null>(null);
 
+  const [confirmEnd, setConfirmEnd] = useState<string | null>(null);
+  const [ending, setEnding] = useState(false);
+  const [endError, setEndError] = useState<string | null>(null);
+  const roomListVersion = useRef(0);
+
+  async function endRoom(room: ActiveRoom) {
+    setEnding(true);
+    setEndError(null);
+    try {
+      await conferenceApi.end(room.customerId, room.invitePath);
+      roomListVersion.current += 1;
+      setRooms((current) => current.filter((item) => item.invitePath !== room.invitePath));
+      setConfirmEnd(null);
+    } catch (reason) {
+      setEndError(reason instanceof Error ? reason.message : 'Could not end this room. Try again.');
+    } finally {
+      setEnding(false);
+    }
+  }
+
   useEffect(() => {
     if (sample) return;
     let alive = true;
@@ -31,10 +51,11 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
         const problem = classifyConferenceProblem({ configured: false, error: reason.message }) || 'livekit';
         setNote(conferenceProblemCopy(problem, reason.message));
       });
+      const version = roomListVersion.current;
       conferenceApi.rooms().then((result) => {
-        if (alive) setRooms(result.rooms);
+        if (alive && version === roomListVersion.current) setRooms(result.rooms);
       }).catch(() => {
-        if (alive) setRooms([]);
+        if (alive && version === roomListVersion.current) setRooms([]);
       });
     };
     load();
@@ -77,12 +98,31 @@ export default function ConferenceDesk({ leads, sample }: { leads: Lead[]; sampl
                   <p className="m-0 text-lg font-bold text-hub-ink">{room.customerName}</p>
                   <p className="m-0 mt-1 text-base text-hub-soft">Room is open</p>
                 </div>
-                <ConferenceRoomButton
-                  className="w-full sm:w-auto"
-                  onClick={() => {
-                    if (lead) setPick({ lead, invitePath: room.invitePath });
-                  }}
-                />
+                {confirmEnd === room.invitePath ? (
+                  <div className="grid gap-2">
+                    <p className="m-0 text-sm text-hub-soft">End the call for everyone and close the invite?</p>
+                    {endError && <Notice tone="error">{endError}</Notice>}
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" variant="danger" disabled={ending} onClick={() => void endRoom(room)}>
+                        {ending ? 'Ending room…' : 'Confirm end room'}
+                      </Button>
+                      <Button type="button" variant="ghost" disabled={ending} onClick={() => setConfirmEnd(null)}>Cancel</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {lead && <ConferenceRoomButton onClick={() => setPick({ lead, invitePath: room.invitePath })} />}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={ending}
+                      aria-label={`End room for ${room.customerName}`}
+                      onClick={() => { setEndError(null); setConfirmEnd(room.invitePath); }}
+                    >
+                      End room
+                    </Button>
+                  </div>
+                )}
               </li>
             );
           })}
