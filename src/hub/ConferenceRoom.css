@@ -239,6 +239,14 @@
   padding: .45rem; min-height: 0; border-radius: 1.7rem; gap: .3rem;
 }
 .pg-flight-room .lk-control-bar .lk-button { border-radius: 1rem; }
+.pg-flight-room[data-room-view='host'] .lk-control-bar { flex-wrap: wrap; justify-content: center; }
+.pg-flight-room .lk-control-bar .pg-end-room-button {
+  color: #ffd5db;
+  background: #45202a;
+  border: 1px solid #7e3b48;
+  white-space: nowrap;
+}
+.pg-flight-room .lk-control-bar .pg-end-room-button:hover { background: #632b3a; }
 .pg-flight-rail {
   position: absolute; z-index: 21; top: 50%; right: var(--edge); transform: translateY(-50%);
   display: grid; overflow: hidden; border-radius: 1.3rem; padding: .25rem;
