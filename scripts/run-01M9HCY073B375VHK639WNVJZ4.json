@@ -1,5 +1,5 @@
 {
-  "runId": "01M9HCHGFK1H9YF59VNQ1R61X9",
+  "runId": "01M9HCY073B375VHK639WNVJZ4",
   "caller": "API_KEY#Qv9XfDOB",
   "owner": "user_3KnlkukWNMUyGFtgYoSJEJ8TUYh",
   "provider": "bytedance",
@@ -13,13 +13,13 @@
         {
           "type": "image_url",
           "image_url": {
-            "url": "https://sfs.monid.ai/w1_jl_xvwhZ8j9U7rUW1kdGptqnfurk0IJ7BZGfpEgvdSsyu7SC-BPOyYkOcGQ_m66z_YIXY4fJFfX4X87AYzbfxplol_qBZG4OozTj5TNuh68CEB1BTifo48ztlpa-FAjcOmMpHWxHBfOIw6-FwrhXLpI75Os8mS9GZDwrhEPJoXy0NMAGs6jRdCpJ1h_TfFy14GEHEjWk?e=1797558443"
+            "url": "https://sfs.monid.ai/aSXyMMrK8hD_wCMMq-ag7eTqscQtAnFZ3EkaYMBoaJRDRw4e0XXUl7bn0rzgBN1vArsjF8LGJew_5R3ZrpXANy4MCiZ_pRLIZJH4QtnlIwpB6hmsvSpHoKlmJY-v6LMwtyhSNe3HuOTgboIVma7Ruwd2vh3nOQFiThHodOpYanEZpAMbChZQTkdXIZ0VqOYWAuq_MjxTSOupodw?e=1797558860"
           },
           "role": "first_frame"
         },
         {
           "type": "text",
-          "text": "Slow cinematic push-in toward dual Tesla Powerwall units with subtle glowing solar energy conduits, gentle sunlight ambience, ultra-smooth architectural video."
+          "text": "Slow cinematic push-in toward the single white Tesla Powerwall mounted on the garage wall, keep the same garage, shelves, conduit and red status light exactly as in the first frame, subtle warm glow along the conduit, gentle sunlight ambience, ultra-smooth architectural video. Do not add a second battery."
         }
       ],
       "resolution": "480p",
@@ -81,26 +81,26 @@
   },
   "resultCount": 50638,
   "billedUnits": 50638,
-  "createdAt": "2026-12-11T01:47:34.306Z",
-  "startedAt": "2026-12-11T01:47:34.637Z",
-  "completedAt": "2026-12-11T01:49:40.761Z",
+  "createdAt": "2026-12-11T01:54:23.376Z",
+  "startedAt": "2026-12-11T01:54:23.617Z",
+  "completedAt": "2026-12-11T01:56:29.050Z",
   "hints": {
-    "retrieve the response later": "monid runs get -r 01M9HCHGFK1H9YF59VNQ1R61X9"
+    "retrieve the response later": "monid runs get -r 01M9HCY073B375VHK639WNVJZ4"
   },
   "output": {
-    "id": "cgt-20261211094736-xa9pv",
+    "id": "cgt-20261211095424-oa8e2",
     "model": "dreamina-seedance-2-0-fast-260128",
     "status": "succeeded",
     "content": {
-      "video_url": "https://ark-acg-ap-southeast-1.tos-ap-southeast-1.volces.com/dreamina-seedance-2-0-fast/02179695365950900000000000000000000ffffc0a85c6cd5f8e8.mp4?X-Tos-Algorithm=TOS4-HMAC-SHA256&X-Tos-Credential=AKLTYWJkZTExNjA1ZDUyNDc3YzhjNTM5OGIyNjBhNDcyOTQ%2F20261211%2Fap-southeast-1%2Ftos%2Frequest&X-Tos-Date=20261211T014925Z&X-Tos-Expires=86400&X-Tos-Signature=649d87c2fdee2b85c5f8d7656fa1d6c6ef947bb42c4dcd46651dccde2c9dec7b&X-Tos-SignedHeaders=host"
+      "video_url": "https://ark-acg-ap-southeast-1.tos-ap-southeast-1.volces.com/dreamina-seedance-2-0-fast/02179695406773200000000000000000000ffffc0a87e33a380d0.mp4?X-Tos-Algorithm=TOS4-HMAC-SHA256&X-Tos-Credential=AKLTYWJkZTExNjA1ZDUyNDc3YzhjNTM5OGIyNjBhNDcyOTQ%2F20261211%2Fap-southeast-1%2Ftos%2Frequest&X-Tos-Date=20261211T015555Z&X-Tos-Expires=86400&X-Tos-Signature=100cffa2bd7991bf7861829293ad478d939f0ca4099ca65825d30fa607528c6d&X-Tos-SignedHeaders=host"
     },
     "usage": {
       "completion_tokens": 50638,
       "total_tokens": 50638
     },
-    "created_at": 1796953659,
-    "updated_at": 1796953768,
-    "seed": 58676,
+    "created_at": 1796954067,
+    "updated_at": 1796954158,
+    "seed": 19295,
     "resolution": "480p",
     "ratio": "16:9",
     "duration": 5,
