@@ -1,4 +1,4 @@
-import { SMT_CONSENT_TEXT } from '../../shared/types';
+import { SMT_CONSENT_TEXT } from '../../shared/types.js';
 
 export const METER_CONSENT_TEXT = SMT_CONSENT_TEXT;
 

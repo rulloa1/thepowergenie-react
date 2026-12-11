@@ -251,6 +251,22 @@ test('Smart Meter Texas ESI ID lookup enforces auth, validates ESI IDs, and fetc
       assert.equal(browserFiles.includes('SMT_PASSWORD'), false)
       assert.equal(browserFiles.includes('SMT_CLIENT_KEY'), false)
     })
+
+    await t.test('server-shared SMT modules use explicit .js extensions for Node ESM', () => {
+      const serverShared = [
+        'src/lib/esiId.ts',
+        'src/lib/usage.ts',
+        'src/lib/smt.ts',
+        'server/smt/lookup.ts',
+      ]
+      for (const file of serverShared) {
+        const text = readFileSync(file, 'utf8')
+        const matches = text.match(/from\s+['"]\.\.?\/[^'"]+['"]/g) ?? []
+        for (const imp of matches) {
+          assert.match(imp, /\.js['"]$/, `${file} relative import must end in .js: ${imp}`)
+        }
+      }
+    })
   } finally {
     globalThis.fetch = fetchBefore
     for (const name of Object.keys(process.env)) if (!(name in envBefore)) delete process.env[name]
