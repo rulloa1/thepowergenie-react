@@ -53,7 +53,14 @@ export async function inviteDashboardMember(input: {
       user_metadata: { full_name: name },
     }),
   })
-  const existingUser = userRes.status === 422
+  // GoTrue also answers 422 for a weak password or other validation errors, so
+  // only an "email already registered" error means the login already exists.
+  let existingUser = false
+  if (userRes.status === 422) {
+    const err = (await userRes.json().catch(() => ({}))) as { error_code?: string; msg?: string; message?: string }
+    existingUser =
+      err.error_code === 'email_exists' || /already (been )?registered/i.test(err.msg || err.message || '')
+  }
   if (!userRes.ok && !existingUser) {
     console.error('invite_user_create_failed', userRes.status)
     return failed('Could not create the dashboard login.')

@@ -7,7 +7,7 @@ import { loadSlotRules } from './slot-rules.js'
 import { chicagoDate, listSlots, overlapsSlot } from './slots.js'
 import { assertBillBytes } from './files.js'
 import { assistantAvailabilityBusy, syncAssistantConsult } from './google-calendar.js'
-import { insertRow, downloadObject, moveObject, takenAppointments, hubBusyIntervals } from './supabase.js'
+import { insertRow, downloadObject, moveObject, takenAppointments, hubBusyIntervals, customerAppointment, deleteRowById } from './supabase.js'
 import { openReceipt, type UploadReceipt } from './receipt.js'
 import { refreshSmtAuthorizations } from './smt/store.js'
 import { pauseSequenceOnBooking } from './sequence.js'
@@ -298,6 +298,14 @@ async function placeBill(pendingPath: string, finalPath: string, mimeType: strin
   return bytes.byteLength
 }
 
+/** Moves a placed bill back to its upload path when no customer row will own it. */
+async function unplaceBill(prepared: PreparedLead): Promise<void> {
+  if (!prepared.pendingPath || !prepared.finalPath || !prepared.file) return
+  await moveObject(prepared.finalPath, prepared.pendingPath).catch((error) =>
+    console.error('bill_unplace_failed', error instanceof Error ? error.message : error),
+  )
+}
+
 export async function saveLead(body: unknown, now = new Date()): Promise<Confirmation | 'honeypot'> {
   const rules = loadSlotRules()
   let prepared: PreparedLead
@@ -338,17 +346,21 @@ export async function saveLead(body: unknown, now = new Date()): Promise<Confirm
   if (customerWrite === 'exists') {
     // 409 is either a repeat of this request (same id) or the unique slot index
     // rejecting a concurrent booking by someone else.
-    const current = await takenAppointments(today, to)
-    if (current.get(slotStart) !== prepared.customer.id) {
+    const saved = await customerAppointment(String(prepared.customer.id))
+    if (saved === null || Date.parse(saved) !== Date.parse(slotStart)) {
+      // No customer row owns the bill, so put it back where the upload landed.
+      if (saved === null) await unplaceBill(prepared)
       throw new HttpError(409, 'That time was just taken. Please pick another.')
     }
   }
-  if (prepared.file) await insertRow('powergenie_files', prepared.file)
-  await insertRow('powergenie_activity', prepared.activity)
+  const appointmentId = randomUUID()
+  let appointmentWrite: 'created' | 'exists' | 'failed' = 'failed'
   if (customerWrite === 'created') {
-    const appointmentId = randomUUID()
+    // hub_appointments has an exclusion constraint on booked time ranges, so this
+    // insert is what really claims the slot against /book and dashboard bookings
+    // made since the busy check above. Its 409 means someone else got the time.
     try {
-      await insertRow('hub_appointments', {
+      appointmentWrite = await insertRow('hub_appointments', {
         id: appointmentId,
         starts_at: slotStart,
         ends_at: slotEnd,
@@ -360,10 +372,23 @@ export async function saveLead(body: unknown, now = new Date()): Promise<Confirm
         address: String(prepared.customer.service_address || ''),
         note: String(prepared.customer.notes || '').slice(0, 1000),
       })
+    } catch (hubError) {
+      console.error('Failed to create hub appointment:', hubError)
+    }
+    if (appointmentWrite === 'exists') {
+      await deleteRowById('powergenie_customers', String(prepared.customer.id))
+      await unplaceBill(prepared)
+      throw new HttpError(409, 'That time was just taken. Please pick another.')
+    }
+  }
+  if (prepared.file) await insertRow('powergenie_files', prepared.file)
+  await insertRow('powergenie_activity', prepared.activity)
+  if (customerWrite === 'created') {
+    try {
       // Auto-pause any active sequence when a new booking is made
       await pauseSequenceOnBooking(String(prepared.customer.id))
       // Only when the visitor checked the Smart Meter Texas box.
-      if (prepared.smt && prepared.customer.esiid && prepared.customer.meter_number) {
+      if (appointmentWrite === 'created' && prepared.smt && prepared.customer.esiid && prepared.customer.meter_number) {
         await insertRow('smt_authorizations', {
           id: randomUUID(),
           appointment_id: appointmentId,
@@ -377,7 +402,7 @@ export async function saveLead(body: unknown, now = new Date()): Promise<Confirm
         refreshSmtAuthorizations().catch((err) => console.error('Failed to trigger SMT agreement:', err))
       }
     } catch (hubError) {
-      console.error('Failed to create hub appointment or SMT authorization:', hubError)
+      console.error('Failed to pause sequence or create SMT authorization:', hubError)
     }
 
     await syncAssistantConsult({
