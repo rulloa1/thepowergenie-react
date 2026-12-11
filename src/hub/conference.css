@@ -33,8 +33,10 @@
 .pg-lobby-card { padding: clamp(20px, 3vw, 32px); border: 1px solid #2c517f; border-radius: 22px; background: linear-gradient(160deg, #122840, #0a172b); box-shadow: 0 16px 60px #0003; }
 .pg-lobby-card input:not([type='radio']):not([type='checkbox']) { background: #09182c; border-color: #3a5b82; color: #eef5ff; }
 .pg-lobby-card input[type='radio'], .pg-room-sheet input[type='checkbox'] { accent-color: #47adff; }
-.pg-lobby-intro { background: #09192d; box-shadow: inset -1px 0 #287bd0; }
-.pg-lobby-intro > div { position: relative; }
+.pg-lobby-entry {
+  background: linear-gradient(180deg, #060d1c77, #060d1cf2 70%), url('/assets/conference/earthside-solar.webp') center top / cover no-repeat, #060d1c;
+}
+.pg-lobby-entry .pg-lobby-card { background: linear-gradient(160deg, #122840f5, #0a172bf7); }
 .pg-lobby-footnote { margin-top: 24px; padding-top: 18px; border-top: 1px solid #2b4666; font-size: 12px; line-height: 1.7; color: #a7bdd7; }
 .pg-lobby-media { min-width: 0; padding: clamp(18px, 3vw, 30px); border: 1px solid #2c517f; border-radius: 22px; background: #0a192d; }
 .pg-lobby-media-heading h2 { margin: 10px 0; font-size: clamp(24px, 3vw, 38px); line-height: 1.15; letter-spacing: -.03em; }
