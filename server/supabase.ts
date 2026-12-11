@@ -110,6 +110,18 @@ export async function insertRow(table: string, row: Record<string, unknown>): Pr
   throw new HttpError(502, 'We could not save that request. Please try again.')
 }
 
+/** Deletes one row by id. Used to undo a write whose booking then lost its slot. */
+export async function deleteRowById(table: string, id: string): Promise<void> {
+  const response = await supabaseFetch(`/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { prefer: 'return=minimal' },
+  })
+  if (!response.ok) {
+    console.error('supabase_delete_failed', table, response.status)
+    throw new HttpError(502, 'We could not save that request. Please try again.')
+  }
+}
+
 /** Maps an appointment_date to the customer id that holds it. */
 export async function takenAppointments(fromDate: string, toDate: string): Promise<Map<string, string>> {
   const params = new URLSearchParams()
@@ -130,6 +142,23 @@ export async function takenAppointments(fromDate: string, toDate: string): Promi
     }
   }
   return taken
+}
+
+/**
+ * The appointment_date saved on one customer row, or null when there is no such
+ * row. Unlike takenAppointments, a failed read throws: callers use it to decide
+ * whether a 409 is their own earlier write.
+ */
+export async function customerAppointment(customerId: string): Promise<string | null> {
+  const params = new URLSearchParams({ select: 'appointment_date', id: `eq.${customerId}`, limit: '1' })
+  const response = await supabaseFetch(`/rest/v1/powergenie_customers?${params.toString()}`)
+  if (!response.ok) {
+    console.error('supabase_customer_read_failed', response.status)
+    throw new HttpError(502, 'We could not save that request. Please try again.')
+  }
+  const rows = (await response.json()) as Array<{ appointment_date?: string | null }>
+  const value = rows[0]?.appointment_date
+  return typeof value === 'string' && value ? value : null
 }
 
 export type BusyInterval = { start: string; end: string }

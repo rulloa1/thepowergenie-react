@@ -106,7 +106,13 @@ export async function handleSequenceStart(request: Request): Promise<Response> {
       }),
     });
     // hub_sequences.lead_id is UNIQUE, so a concurrent start cannot add a second row.
-    if (insertRes.status === 409) return json({ ok: false, reason: 'already_exists' });
+    // PostgREST also answers 409 for a foreign-key violation (23503: the lead was
+    // deleted), so only a unique violation (23505) means the sequence exists.
+    if (insertRes.status === 409) {
+      const err = (await insertRes.json().catch(() => ({}))) as { code?: string };
+      if (err.code === '23505') return json({ ok: false, reason: 'already_exists' });
+      if (err.code === '23503') throw new HttpError(404, 'That lead no longer exists.');
+    }
     assertOk(insertRes, 'Could not start the sequence.');
   }
 

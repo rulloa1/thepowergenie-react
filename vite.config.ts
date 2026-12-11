@@ -121,9 +121,11 @@ function powerGenieApi() {
         const route = new URL(req.url || '/', 'http://127.0.0.1').searchParams.get('route') || ''
         const assistant =
           path === '/api/video-studio' ||
-          (path === '/api/assistant' && /^(chat|uploads|bill|bill-intake|lead|slots|hub-bill|visit|invite|workflow|proposal|conference|hub-access|smt)$/.test(route)) ||
+          (path === '/api/assistant' && /^(chat|uploads|bill|bill-intake|lead|slots|hub-bill|visit|invite|workflow|proposal|conference|hub-access|smt|tesla\/(live|history)|sequence(\/(start|pause|resume))?|unsubscribe)$/.test(route)) ||
           /^\/api\/(chat|uploads|bill|lead|slots|hub-bill|visit|invite)$/.test(path) ||
-          path.startsWith('/api/tesla')
+          path.startsWith('/api/tesla') ||
+          /^\/api\/sequence(\/(start|pause|resume))?$/.test(path) ||
+          /^\/unsubscribe\/[^/]+$/.test(path)
         if (!assistant) return next()
         try {
           const mod = await server.ssrLoadModule('/server/node-handler.ts')
