@@ -1,0 +1,115 @@
+{
+  "runId": "01M9HCY073B375VHK639WNVJZ4",
+  "caller": "API_KEY#Qv9XfDOB",
+  "owner": "user_3KnlkukWNMUyGFtgYoSJEJ8TUYh",
+  "provider": "bytedance",
+  "providerName": "ByteDance",
+  "endpoint": "/v1/video/seedance-2.0-fast",
+  "tenantId": "main",
+  "status": "COMPLETED",
+  "input": {
+    "body": {
+      "content": [
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "https://sfs.monid.ai/aSXyMMrK8hD_wCMMq-ag7eTqscQtAnFZ3EkaYMBoaJRDRw4e0XXUl7bn0rzgBN1vArsjF8LGJew_5R3ZrpXANy4MCiZ_pRLIZJH4QtnlIwpB6hmsvSpHoKlmJY-v6LMwtyhSNe3HuOTgboIVma7Ruwd2vh3nOQFiThHodOpYanEZpAMbChZQTkdXIZ0VqOYWAuq_MjxTSOupodw?e=1797558860"
+          },
+          "role": "first_frame"
+        },
+        {
+          "type": "text",
+          "text": "Slow cinematic push-in toward the single white Tesla Powerwall mounted on the garage wall, keep the same garage, shelves, conduit and red status light exactly as in the first frame, subtle warm glow along the conduit, gentle sunlight ambience, ultra-smooth architectural video. Do not add a second battery."
+        }
+      ],
+      "resolution": "480p",
+      "duration": 5,
+      "ratio": "16:9",
+      "generate_audio": false
+    }
+  },
+  "providerResponse": {
+    "httpStatus": 200
+  },
+  "price": {
+    "type": "PER_UNIT_MATRIX",
+    "amount": {
+      "value": 5.6,
+      "currency": "USD"
+    },
+    "selectors": [
+      {
+        "label": "Resolution",
+        "key": "resolution",
+        "in": "body"
+      }
+    ],
+    "variants": [
+      {
+        "when": {
+          "resolution": "480p"
+        },
+        "price": {
+          "type": "PER_UNIT",
+          "amount": {
+            "value": 5.6,
+            "currency": "USD"
+          },
+          "per": 1000000,
+          "unit": "token"
+        }
+      },
+      {
+        "when": {
+          "resolution": "720p"
+        },
+        "price": {
+          "type": "PER_UNIT",
+          "amount": {
+            "value": 5.6,
+            "currency": "USD"
+          },
+          "per": 1000000,
+          "unit": "token"
+        }
+      }
+    ]
+  },
+  "cost": {
+    "value": 0.283573,
+    "currency": "USD"
+  },
+  "resultCount": 50638,
+  "billedUnits": 50638,
+  "createdAt": "2026-12-11T01:54:23.376Z",
+  "startedAt": "2026-12-11T01:54:23.617Z",
+  "completedAt": "2026-12-11T01:56:29.050Z",
+  "hints": {
+    "retrieve the response later": "monid runs get -r 01M9HCY073B375VHK639WNVJZ4"
+  },
+  "output": {
+    "id": "cgt-20261211095424-oa8e2",
+    "model": "dreamina-seedance-2-0-fast-260128",
+    "status": "succeeded",
+    "content": {
+      "video_url": "https://ark-acg-ap-southeast-1.tos-ap-southeast-1.volces.com/dreamina-seedance-2-0-fast/02179695406773200000000000000000000ffffc0a87e33a380d0.mp4?X-Tos-Algorithm=TOS4-HMAC-SHA256&X-Tos-Credential=AKLTYWJkZTExNjA1ZDUyNDc3YzhjNTM5OGIyNjBhNDcyOTQ%2F20261211%2Fap-southeast-1%2Ftos%2Frequest&X-Tos-Date=20261211T015555Z&X-Tos-Expires=86400&X-Tos-Signature=100cffa2bd7991bf7861829293ad478d939f0ca4099ca65825d30fa607528c6d&X-Tos-SignedHeaders=host"
+    },
+    "usage": {
+      "completion_tokens": 50638,
+      "total_tokens": 50638
+    },
+    "created_at": 1796954067,
+    "updated_at": 1796954158,
+    "seed": 19295,
+    "resolution": "480p",
+    "ratio": "16:9",
+    "duration": 5,
+    "framespersecond": 24,
+    "service_tier": "default",
+    "execution_expires_after": 172800,
+    "generate_audio": false,
+    "draft": false,
+    "priority": 0,
+    "output_format": "mp4"
+  }
+}
