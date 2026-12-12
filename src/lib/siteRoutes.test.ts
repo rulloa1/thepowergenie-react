@@ -57,6 +57,9 @@ describe('public routes', () => {
     expect(showMarketingAssistant(sitePage('/portal'))).toBe(true);
     expect(showMarketingAssistant(sitePage('/dashboard'))).toBe(false);
     expect(showMarketingAssistant(sitePage('/pipeline'))).toBe(false);
+    expect(sitePage('/usage')).toBe('usage');
+    expect(sitePage(normalizePath('/usage/'))).toBe('usage');
+    expect(showMarketingAssistant(sitePage('/usage'))).toBe(false);
     expect(sitePage('/room')).toBe('room');
     expect(sitePage('/room/abcdefghijklmnopqrstuvwxyz012345')).toBe('room');
     expect(showMarketingAssistant(sitePage('/room'))).toBe(false);
