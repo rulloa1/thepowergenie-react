@@ -270,7 +270,28 @@ async function ensureAppointmentAuth(
   } catch {
     // Linking to hub_appointments is optional; lookup still returns SMT usage directly.
   }
-  return null;
+
+  // No booked call to link to. Keep the agreement anyway, so its number and status
+  // survive for the next lookup and the refresh job. Needs 20261212230000_smt_homeowner_requests.sql.
+  try {
+    return await insertReturning<AuthRow>('smt_authorizations', {
+      id: randomUUID(),
+      source: 'hub',
+      esi_id: esiId,
+      meter_number: meterNumber,
+      customer_email: email,
+      consent_at: now,
+      consent_text: SMT_CONSENT_TEXT,
+      status: agreement.status,
+      smt_agreement_number: agreement.agreementNumber,
+      smt_trans_id: agreement.transId,
+      sync_note: agreement.note,
+      last_error: agreement.note,
+      last_checked_at: now,
+    });
+  } catch {
+    return null;
+  }
 }
 
 async function saveMonthlyToStore(authId: string, esiId: string, rows: MonthlyRow[]): Promise<void> {

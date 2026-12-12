@@ -207,6 +207,19 @@
       ]
     },
     {
+      "source": "/usage",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/bill",
       "headers": [
         {
