@@ -24,7 +24,6 @@ import { handleHubAccess } from './hub-access.js'
 import { handleTeslaLive, handleTeslaHistory } from './tesla.js'
 import { handleSequenceStatus, handleSequenceStart, handleSequencePause, handleSequenceResume, handleUnsubscribe } from './sequence.js'
 import { handleSmtLookup } from './smt/lookup.js'
-import { handleSmtShare } from './smt/share.js'
 import { handleSmtConnect, handleSmtConnectStatus } from './smt/connect.js'
 import { handlePartnerLookup, handlePartnerSignup } from './partner.js'
 
@@ -244,7 +243,6 @@ export async function handleInvite(request: Request): Promise<Response> {
 
 
 /** One function serves every assistant route. The widget calls /api/assistant?route=. */
-const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-share', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume'])
 const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-connect', 'smt-connect-status', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume', 'partner'])
 
 function assistantRoute(url: URL): string {
@@ -300,7 +298,6 @@ export async function handleApi(request: Request): Promise<Response> {
     if (pathname === '/api/workflow') return await handleWorkflow(request, url)
     if (pathname === '/api/conference') return await handleConference(request, url)
     if (pathname === '/api/smt') return await handleSmtLookup(request, url)
-    if (pathname === '/api/smt-share') return await handleSmtShare(request, url)
     if (pathname === '/api/smt-connect' && request.method === 'GET') {
       return json({ configured: Boolean(readSmtConfig()) })
     }
