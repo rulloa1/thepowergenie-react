@@ -256,30 +256,38 @@ end $$;
 -- ---------------------------------------------------------------------------
 -- Partner pages
 -- A spokesperson, model, creator or business signs up at /partners and gets
--- their own page at /p/<slug>. The website server saves the row, then emails
--- and texts the link and a QR code. Email and phone stay on the server: this
--- table has RLS on and no policies, so only the service role can read it.
+-- their own page at /p/<slug>. The slug is also the booking referral tag, so a
+-- consult booked from a partner page is saved with
+-- hub_appointments.referral_rep = slug. Writes and public reads go through the
+-- website server (/api/partner) with the service key, so email and phone never
+-- leave it. Dashboard members can read the list; anon has no access.
 -- ---------------------------------------------------------------------------
 
 create table if not exists public.hub_partners (
-  id            uuid primary key default gen_random_uuid(),
-  slug          text not null unique check (slug ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'),
-  display_name  text not null check (char_length(display_name) between 2 and 80),
-  kind          text not null default 'spokesperson'
-                check (kind in ('spokesperson', 'model', 'business', 'creator')),
-  business_name text check (char_length(business_name) <= 120),
-  promo_code    text not null check (char_length(promo_code) between 2 and 40),
-  email         text not null check (char_length(email) <= 254),
-  phone         text not null check (char_length(phone) <= 40),
-  created_at    timestamptz not null default now()
+  id           uuid primary key default gen_random_uuid(),
+  slug         text not null constraint hub_partners_slug_key unique
+                 check (slug ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'),
+  display_name text not null check (char_length(btrim(display_name)) between 1 and 80),
+  kind         text not null default 'other'
+                 check (kind in ('spokesperson', 'model', 'influencer', 'business', 'other')),
+  business_name text check (business_name is null or char_length(btrim(business_name)) between 1 and 80),
+  promo_code   text constraint hub_partners_promo_code_key unique
+                 check (promo_code is null or promo_code ~ '^[A-Z0-9-]{2,24}$'),
+  email        text not null constraint hub_partners_email_key unique
+                 check (email = lower(email) and char_length(email) <= 254),
+  phone        text not null check (char_length(phone) between 7 and 40),
+  status       text not null default 'active' check (status in ('active', 'paused')),
+  created_at   timestamptz not null default now()
 );
-create index if not exists hub_partners_created_idx on public.hub_partners (created_at desc);
+
 alter table public.hub_partners enable row level security;
--- Dashboard members may list partner pages. Writes stay on the website server,
--- and the public landing page reads through it too.
-drop policy if exists "members read partners" on public.hub_partners;
-create policy "members read partners" on public.hub_partners
-  for select to authenticated using (public.is_hub_member());
+revoke all on public.hub_partners from public, anon, authenticated;
+grant select on public.hub_partners to authenticated;
+
+drop policy if exists "Members read partners" on public.hub_partners;
+create policy "Members read partners"
+  on public.hub_partners for select to authenticated
+  using ((select public.is_hub_member()));
 
 -- ---------------------------------------------------------------------------
 -- Storage (all private). Upsert touches only these three hub bucket ids.

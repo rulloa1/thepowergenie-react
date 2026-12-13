@@ -8,7 +8,7 @@ interface PartnerRow {
   slug: string;
   display_name: string;
   business_name: string | null;
-  promo_code: string;
+  promo_code: string | null;
   created_at: string;
 }
 
@@ -79,7 +79,7 @@ export default function PartnersTab({ sample = false }: { sample?: boolean }) {
     !search
     || p.display_name.toLowerCase().includes(search)
     || (p.business_name || '').toLowerCase().includes(search)
-    || p.promo_code.toLowerCase().includes(search)
+    || (p.promo_code || '').toLowerCase().includes(search)
     || p.slug.includes(search),
   );
 
@@ -156,9 +156,11 @@ export default function PartnersTab({ sample = false }: { sample?: boolean }) {
                 <div className="min-w-0 flex-1">
                   <p className="m-0 flex flex-wrap items-center gap-2 font-bold">
                     {p.display_name}
-                    <span className="rounded-full border border-[#FFD0AD] bg-[#FFF8F3] px-2 py-0.5 text-[0.72rem] font-extrabold tracking-wide text-[#9A3412]">
-                      {p.promo_code}
-                    </span>
+                    {p.promo_code && (
+                      <span className="rounded-full border border-[#FFD0AD] bg-[#FFF8F3] px-2 py-0.5 text-[0.72rem] font-extrabold tracking-wide text-[#9A3412]">
+                        {p.promo_code}
+                      </span>
+                    )}
                   </p>
                   <p className="m-0 text-[0.82rem] text-hub-soft">
                     {p.business_name ? `${p.business_name} · ` : ''}Joined {formatDateTime(p.created_at)}

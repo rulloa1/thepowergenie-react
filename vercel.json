@@ -92,7 +92,7 @@
       "destination": "/video-studio.html"
     },
     {
-      "source": "/api/(chat|uploads|bill-intake|bill|lead|slots|visit|invite|partner|partner-signup)",
+      "source": "/api/(chat|uploads|bill-intake|bill|lead|slots|visit|invite|partner)",
       "destination": "/api/assistant?route=$1"
     },
     {
@@ -203,6 +203,15 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/p/:slug",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, follow"
         }
       ]
     },

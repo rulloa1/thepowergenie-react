@@ -1,10 +1,5 @@
 import { createClient, FunctionsHttpError, type SupabaseClient } from '@supabase/supabase-js';
-
-const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim();
-const key = (
-  (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ||
-  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)
-)?.trim();
+import { supabaseKey as key, supabaseUrl as url } from './supabaseEnv';
 
 /**
  * How the visitor arrived. Supabase invite / password-reset links land on /dashboard with
