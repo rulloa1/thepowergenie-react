@@ -378,6 +378,11 @@ function Dashboard({ data, onSignOut }: { data: PartnerDashboard; onSignOut: () 
                   ))}
                 </tbody>
               </table>
+              {stats.consults > referrals.length && (
+                <p className="m-0 border-t border-[#1A1A2E]/8 px-5 py-3 text-[0.82rem] text-[#6B7280]" data-testid="referrals-limited">
+                  Showing your latest {referrals.length} bookings. The totals above count all {stats.consults}.
+                </p>
+              )}
             </div>
           )}
         </section>

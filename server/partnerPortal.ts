@@ -276,6 +276,7 @@ async function dashboard(request: Request): Promise<Response> {
   const [statsRows, appointments] = await Promise.all([
     rpc<{ consults: number; upcoming_week: number; qualified_homes: number; credits_cents: number }[]>('partner_portal_stats', { p_slug: partner.slug }),
     rows<{ id: string; customer_name: string | null; starts_at: string; status: string }>(
+      // The table shows the latest 100 on purpose; totals come from partner_portal_stats and the page says when they differ.
       `/rest/v1/hub_appointments?select=id,customer_name,starts_at,status&referral_rep=ilike.${slug}&order=starts_at.desc&limit=100`,
     ),
   ])
