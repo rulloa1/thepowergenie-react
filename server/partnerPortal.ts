@@ -4,7 +4,8 @@ import { PARTNER_SLUG, partnerLink, partnerQrUrl } from '../shared/partner.js'
 import {
   PARTNER_PORTAL_PATH,
   parsePartnerIdentifier,
-  summarizeReferrals,
+  phoneKey,
+  referralList,
   type PartnerDashboard,
   type PartnerIdentifier,
 } from '../shared/partnerPortal.js'
@@ -147,6 +148,20 @@ async function write(path: string, method: 'POST' | 'PATCH', body: Record<string
   }
 }
 
+async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const response = await supabaseFetch(`/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(args),
+  })
+  if (response.status === 404) throw new HttpError(503, 'The partner portal is not switched on yet. Please check back soon.')
+  if (!response.ok) {
+    console.error('partner_portal_rpc_failed', name, response.status)
+    throw new HttpError(502, 'We could not do that. Please try again.')
+  }
+  return (await response.json()) as T
+}
+
 const PARTNER_COLUMNS = 'id,slug,display_name,kind,business_name,promo_code,email,phone,dashboard_key_version'
 
 async function findPartner(identifier: PartnerIdentifier): Promise<PartnerRow | null> {
@@ -191,7 +206,7 @@ async function sendCode(request: Request, body: Record<string, unknown>): Promis
 
   const text = `${code} is your PowerGenie partner sign-in code. It expires in ${CODE_MINUTES} minutes. If you did not ask for it, ignore this message.`
   const delivered = channel === 'sms'
-    ? await sendCustomSms(partner.phone, text)
+    ? await sendCustomSms(`+${phoneKey(partner.phone)}`, text)
     : await sendCustomEmail(partner.email, `${code} is your PowerGenie partner sign-in code`, text)
   if (!delivered) console.error('partner_portal_code_not_delivered', channel)
   return json({ ok: true, message: GENERIC_SENT })
@@ -205,19 +220,9 @@ async function verifyCode(request: Request, body: Record<string, unknown>): Prom
 
   const partner = await findPartner(identifier)
   if (!partner) throw new HttpError(401, BAD_CODE)
-  const now = new Date().toISOString()
-  const [latest] = await rows<{ id: string; code_hash: string; attempts: number }>(
-    `/rest/v1/hub_partner_login_codes?select=id,code_hash,attempts&partner_id=eq.${partner.id}&used_at=is.null&expires_at=gt.${encodeURIComponent(now)}&order=created_at.desc&limit=1`,
-  )
-  if (!latest || latest.attempts >= MAX_ATTEMPTS) throw new HttpError(401, BAD_CODE)
-
-  const expected = Buffer.from(latest.code_hash)
-  const given = Buffer.from(codeHash(partner.id, code))
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
-    await write(`/rest/v1/hub_partner_login_codes?id=eq.${latest.id}`, 'PATCH', { attempts: latest.attempts + 1 })
-    throw new HttpError(401, BAD_CODE)
-  }
-  await write(`/rest/v1/hub_partner_login_codes?id=eq.${latest.id}`, 'PATCH', { used_at: now })
+  // One locked database step checks the newest live code, counts a wrong guess, or uses it up.
+  const claimed = await rpc<boolean>('partner_claim_login_code', { p_partner: partner.id, p_hash: codeHash(partner.id, code) })
+  if (claimed !== true) throw new HttpError(401, BAD_CODE)
   return startSession(partner)
 }
 
@@ -268,16 +273,27 @@ async function dashboard(request: Request): Promise<Response> {
     return json({ error: 'Please sign in.' }, 401, { 'set-cookie': sessionCookie('', 0) })
   }
   const slug = encodeURIComponent(partner.slug)
-  const [appointments, qualifications] = await Promise.all([
+  const [statsRows, appointments] = await Promise.all([
+    rpc<{ consults: number; upcoming_week: number; qualified_homes: number; credits_cents: number }[]>('partner_portal_stats', { p_slug: partner.slug }),
     rows<{ id: string; customer_name: string | null; starts_at: string; status: string }>(
-      `/rest/v1/hub_appointments?select=id,customer_name,starts_at,status&referral_rep=ilike.${slug}&order=starts_at.desc&limit=500`,
-    ),
-    rows<{ appointment_id: string; rep_credit_cents: number }>(
-      `/rest/v1/hub_referral_qualifications?select=appointment_id,rep_credit_cents&rep=ilike.${slug}&limit=500`,
+      `/rest/v1/hub_appointments?select=id,customer_name,starts_at,status&referral_rep=ilike.${slug}&order=starts_at.desc&limit=100`,
     ),
   ])
+  const ids = appointments.map(row => row.id).filter(id => UUID.test(id))
+  const qualified = ids.length
+    ? await rows<{ appointment_id: string }>(
+      `/rest/v1/hub_referral_qualifications?select=appointment_id&appointment_id=in.(${ids.join(',')})`,
+    )
+    : []
+  const totals = statsRows[0] ?? { consults: 0, upcoming_week: 0, qualified_homes: 0, credits_cents: 0 }
+  const stats = {
+    consults: Number(totals.consults) || 0,
+    upcomingThisWeek: Number(totals.upcoming_week) || 0,
+    qualifiedHomes: Number(totals.qualified_homes) || 0,
+    creditsCents: Number(totals.credits_cents) || 0,
+  }
+  const referrals = referralList(appointments, new Set(qualified.map(q => q.appointment_id)), Date.now())
   const link = partnerLink(siteOrigin(process.env.SITE_URL), partner.slug)
-  const { stats, referrals } = summarizeReferrals(appointments, qualifications, Date.now())
   const result: PartnerDashboard = {
     partner: {
       slug: partner.slug,
@@ -291,7 +307,7 @@ async function dashboard(request: Request): Promise<Response> {
       qrUrl: partnerQrUrl(link),
     },
     stats,
-    referrals: referrals.slice(0, 100),
+    referrals,
   }
   return json(result, 200, { 'cache-control': 'no-store' })
 }

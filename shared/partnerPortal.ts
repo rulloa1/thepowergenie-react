@@ -107,14 +107,9 @@ export function referralStatus(row: AppointmentLike, qualified: ReadonlySet<stri
   return Date.parse(row.starts_at) > now ? 'upcoming' : 'consulted'
 }
 
-export function summarizeReferrals(
-  rows: readonly AppointmentLike[],
-  qualifications: readonly { appointment_id: string; rep_credit_cents: number }[],
-  now: number,
-): { stats: PartnerDashboard['stats']; referrals: PartnerReferral[] } {
-  const qualified = new Set(qualifications.map(q => q.appointment_id))
-  const weekAhead = now + 7 * 24 * 60 * 60 * 1000
-  const referrals = rows
+/** The partner's bookings, newest first, with names shortened. Totals are counted in the database. */
+export function referralList(rows: readonly AppointmentLike[], qualified: ReadonlySet<string>, now: number): PartnerReferral[] {
+  return rows
     .map(row => ({
       id: row.id,
       homeowner: maskCustomerName(row.customer_name),
@@ -122,17 +117,4 @@ export function summarizeReferrals(
       consultAt: row.starts_at,
     }))
     .sort((a, b) => Date.parse(b.consultAt) - Date.parse(a.consultAt))
-  const live = rows.filter(row => row.status !== 'cancelled')
-  return {
-    stats: {
-      consults: live.length,
-      upcomingThisWeek: live.filter(row => {
-        const at = Date.parse(row.starts_at)
-        return at > now && at <= weekAhead
-      }).length,
-      qualifiedHomes: qualified.size,
-      creditsCents: qualifications.reduce((sum, q) => sum + (Number.isFinite(q.rep_credit_cents) ? q.rep_credit_cents : 0), 0),
-    },
-    referrals,
-  }
 }
