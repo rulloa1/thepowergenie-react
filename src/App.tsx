@@ -8,6 +8,12 @@ import { LanguageSwitcher, fill, useLang, type Strings } from './i18n';
 import { useVisitorPlace } from './lib/useVisitorPlace';
 import type { SectionText } from './components/ScrollWorld';
 import { readBookingReferral } from './hub/bookingReferral';
+import PartnerSignup from './components/PartnerSignup';
+import { usePartnerName } from './lib/partner';
+import { isPartnerSignupPath, partnerSlugFromPath } from '../shared/partner';
+
+const PRESENTS = 'presents the PowerGenie Experience';
+const PARTNER_CTA = 'Get your partner link';
 
 const EmbeddedBooking = lazy(() => import('./hub/BookingPage'));
 
@@ -215,7 +221,7 @@ const config: Config = {
 };
 
 /** Translated flight text; `{place}` becomes the visitor's city (Texas) or state, else "Texas". */
-function sectionText(t: Strings, place: string, bookHref: string): Record<string, SectionText> {
+function sectionText(t: Strings, place: string, bookHref: string, bookLabel = t.book, showAdvisor = true): Record<string, SectionText> {
   const values = { place: place || 'Texas' };
   const out: Record<string, SectionText> = {};
   for (const [id, copy] of Object.entries(t.sections)) {
@@ -232,8 +238,8 @@ function sectionText(t: Strings, place: string, bookHref: string): Record<string
     out[id] = {
       ...out[id],
       cta: {
-        primary: { label: t.book, href: bookHref },
-        secondary: { label: t.meetAdvisor, href: '#quote' },
+        primary: { label: bookLabel, href: bookHref },
+        secondary: showAdvisor ? { label: t.meetAdvisor, href: '#quote' } : undefined,
       },
     };
   }
@@ -249,12 +255,28 @@ if (!GARAGE_SCENES_READY) {
 
 // Main application component
 export default function App() {
-  const [referral] = useState(() => readBookingReferral(new URLSearchParams(window.location.search)));
-  const bookHref = bookingHref(referral);
+  const [referral] = useState(() => readBookingReferral(new URLSearchParams(window.location.search), window.location.pathname));
+  // /partners: the full site, with the partner sign-up at the bottom instead of the quote panel.
+  const [partnerSignup] = useState(() => isPartnerSignupPath(window.location.pathname));
+  // /p/<slug>: the full site under "<name> presents the PowerGenie Experience"; bookings carry the slug as ref.
+  const [partnerSlug] = useState(() => partnerSlugFromPath(window.location.pathname));
+  const partnerName = usePartnerName(partnerSlug);
+  const bookHref = partnerSignup ? '#partner-signup' : bookingHref(referral);
   const [worldConfig] = useState(() => withBookingHref(config, bookHref));
   const { t } = useLang();
+  const bookLabel = partnerSignup ? PARTNER_CTA : t.book;
   const place = useVisitorPlace();
-  const worldText = useMemo(() => sectionText(t, place.name, bookHref), [t, place.name, bookHref]);
+  const worldText = useMemo(() => sectionText(t, place.name, bookHref, bookLabel, !partnerSignup), [t, place.name, bookHref, bookLabel, partnerSignup]);
+  const presenter = partnerSignup
+    ? { name: 'Your name here', line: PRESENTS, cta: { label: `${PARTNER_CTA} ↓`, href: '#partner-signup' } }
+    : partnerName ? { name: partnerName, line: PRESENTS } : undefined;
+
+  useEffect(() => {
+    if (!partnerName && !partnerSignup) return;
+    const previous = document.title;
+    document.title = partnerName ? `${partnerName} ${PRESENTS}` : 'Become a PowerGenie partner';
+    return () => { document.title = previous; };
+  }, [partnerName, partnerSignup]);
   const [source, setSource] = useState<string | null>(null);
   const [view, setView] = useState<MarketingView>(() =>
     marketingViewFromLocation(window.location.pathname, window.location.search),
@@ -390,7 +412,8 @@ export default function App() {
           config={worldConfig}
           text={worldText}
           hint={t.hint}
-          ctaLabel={t.book}
+          ctaLabel={bookLabel}
+          presenter={presenter}
           topbarExtra={<LanguageSwitcher />}
           hasFollowingContent
           onNavigateBrands={() => handleNavigate('brands')}
@@ -407,7 +430,7 @@ export default function App() {
           className="quote-cta-mobile flex items-center justify-center gap-2.5 min-h-[52px] w-full bg-[#1A1A2E] text-white font-bold rounded-full shadow-[0_10px_25px_rgba(26,26,46,0.35)] hover:bg-[#262642] hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200 pointer-events-auto no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] focus-visible:ring-offset-2"
         >
           <Calendar className="w-5 h-5 text-[#FF8A2B]" aria-hidden="true" />
-          <span>{t.book}</span>
+          <span>{bookLabel}</span>
         </a>
       </div>
       )}
@@ -419,6 +442,9 @@ export default function App() {
         submessage={toast.submessage}
       />
 
+      {partnerSignup ? (
+      <PartnerSignup ref={quoteRef} />
+      ) : (
       <section ref={quoteRef} className="quote-panel relative z-45 bg-[#F6F7FB] text-[#1A1A2E] p-[calc(clamp(84px,10vw,112px)+env(safe-area-inset-top))_clamp(16px,5vw,64px)_calc(40px+env(safe-area-inset-bottom))]" id="quote" aria-labelledby="quote-title" tabIndex={-1}>
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF6B00]/10 border border-[#FF6B00]/20 mb-3">
           <span className="w-1.5 h-1.5 rounded-full bg-[#FF6B00] animate-pulse" aria-hidden="true" />
@@ -528,6 +554,7 @@ export default function App() {
         </section>
         <LegalFooter homeChrome />
       </section>
+      )}
     </div>
   );
 }

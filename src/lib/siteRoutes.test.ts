@@ -29,6 +29,15 @@ describe('public routes', () => {
     expect(showRouterLegalFooter('/')).toBe(false);
   });
 
+  it('renders partner pages with the homepage layout and its own footer', () => {
+    expect(sitePage('/partners')).toBe('marketing');
+    expect(sitePage('/p/jaylen25')).toBe('marketing');
+    expect(showRouterLegalFooter('/partners')).toBe(false);
+    expect(showRouterLegalFooter('/partners/')).toBe(false);
+    expect(showRouterLegalFooter('/p/jaylen25')).toBe(false);
+    expect(showMarketingAssistant(sitePage('/p/jaylen25'))).toBe(true);
+  });
+
   it('keeps Referral Hub routes and redirects the old /node booking URLs', () => {
     expect(sitePage('/book')).toBe('book');
     expect(sitePage('/dashboard')).toBe('dashboard');
