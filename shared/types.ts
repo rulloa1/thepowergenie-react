@@ -5,9 +5,6 @@ export const TCPA_VERSION = 'tcpa-2026-10-22'
 export const SMT_CONSENT_TEXT =
   'I agree to share my Smart Meter Texas electricity usage with The Power Genie so Horace can review it before our call. Smart Meter Texas will email me to approve this. I can say no and still book the call.'
 
-/** Consent on the standalone /usage page, where no call is booked. */
-export const SMT_HOMEOWNER_CONSENT_TEXT =
-  'I agree to share my Smart Meter Texas electricity usage with The Power Genie so it can review my last 12 months of usage. Smart Meter Texas will email me to approve this, and I can say no.'
 /** Consent shown on /usage, where a homeowner asks for their usage without booking a call. */
 export const SMT_HOMEOWNER_CONSENT_TEXT =
   'I agree to share my Smart Meter Texas electricity usage with The Power Genie so it can show me my last 12 months and estimate my solar savings. Smart Meter Texas will email me to approve this before anything is shared, and the agreement lasts 12 months.'
