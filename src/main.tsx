@@ -18,6 +18,7 @@ const HomeownerPortal = lazy(() => import('./pages/HomeownerPortalPage'))
 const ConferenceJoin = lazy(() => import('./pages/ConferenceJoinPage'))
 const BillIntake = lazy(() => import('./pages/BillIntakePage'))
 const UsageShare = lazy(() => import('./pages/UsageSharePage'))
+const MeterUsage = lazy(() => import('./pages/MeterUsagePage'))
 
 const path = normalizePath(window.location.pathname)
 const legacyTarget = legacyNodeRedirect(path)
@@ -31,6 +32,7 @@ if (legacyTarget) {
     sitePage(path) === 'book' ? <HubBooking /> :
     sitePage(path) === 'bill' ? <BillIntake /> :
     sitePage(path) === 'usage' ? <UsageShare /> :
+    sitePage(path) === 'usage' ? <MeterUsage /> :
     sitePage(path) === 'dashboard' ? <HubDashboard /> :
     sitePage(path) === 'homeowner' ? <HomeownerPortal /> :
     sitePage(path) === 'room' ? <ConferenceJoin token={roomInviteFromPath(path)} /> :
