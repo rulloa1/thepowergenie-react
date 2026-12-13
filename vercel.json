@@ -216,6 +216,10 @@
         {
           "key": "Referrer-Policy",
           "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/p/:slug",
       "headers": [
         {

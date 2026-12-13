@@ -244,8 +244,7 @@ export async function handleInvite(request: Request): Promise<Response> {
 
 
 /** One function serves every assistant route. The widget calls /api/assistant?route=. */
-const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-share', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume'])
-const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-connect', 'smt-connect-status', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume', 'partner'])
+const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-share', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume', 'smt-connect', 'smt-connect-status', 'partner'])
 
 function assistantRoute(url: URL): string {
   if (url.pathname === '/api/assistant') {
