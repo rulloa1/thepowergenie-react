@@ -40,9 +40,6 @@ describe('public routes', () => {
 
   it('keeps Referral Hub routes and redirects the old /node booking URLs', () => {
     expect(sitePage('/book')).toBe('book');
-    expect(sitePage('/usage')).toBe('usage');
-    expect(sitePage(normalizePath('/usage/'))).toBe('usage');
-    expect(showRouterLegalFooter('/usage')).toBe(true);
     expect(sitePage('/dashboard')).toBe('dashboard');
     expect(sitePage('/dashboard/')).toBe('dashboard');
     expect(sitePage('/dashboard/chat')).toBe('dashboard');

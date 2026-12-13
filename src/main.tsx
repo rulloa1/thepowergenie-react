@@ -17,7 +17,6 @@ const HubDashboard = lazy(() => import('./hub/Dashboard'))
 const HomeownerPortal = lazy(() => import('./pages/HomeownerPortalPage'))
 const ConferenceJoin = lazy(() => import('./pages/ConferenceJoinPage'))
 const BillIntake = lazy(() => import('./pages/BillIntakePage'))
-const UsageShare = lazy(() => import('./pages/UsageSharePage'))
 const MeterUsage = lazy(() => import('./pages/MeterUsagePage'))
 
 const path = normalizePath(window.location.pathname)
@@ -31,7 +30,6 @@ if (legacyTarget) {
     sitePage(path) === 'terms' ? <TermsPage /> :
     sitePage(path) === 'book' ? <HubBooking /> :
     sitePage(path) === 'bill' ? <BillIntake /> :
-    sitePage(path) === 'usage' ? <UsageShare /> :
     sitePage(path) === 'usage' ? <MeterUsage /> :
     sitePage(path) === 'dashboard' ? <HubDashboard /> :
     sitePage(path) === 'homeowner' ? <HomeownerPortal /> :
