@@ -30,6 +30,12 @@ import './ConferenceRoom.css';
 
 const ChatTab = lazy(() => import('./ChatTab'));
 const COCINA_VOICE_ACCOUNT = 'roryulloa@gmail.com';
+/** Desktop voice apps that feed the room through VB-CABLE. Both use CABLE Input → CABLE Output. */
+const VOICE_AGENTS = {
+  emilia: { name: 'Emilia Cruz', app: 'Cocina Voice', launcher: 'scratch/VozDesk/Open Cocina Voice.cmd', monitorOption: 'Also hear Emilia on my headphones' },
+  rory: { name: 'Rory', app: 'Rory Voice', launcher: 'scratch/RoryVoice/Open Rory Voice.cmd', monitorOption: 'Also hear my voice on my headphones' },
+} as const;
+type VoiceAgentId = keyof typeof VOICE_AGENTS;
 
 function inviteHref(path: string): string {
   return `${window.location.origin}${path}`;
@@ -360,16 +366,16 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
     const pub = room.localParticipant.getTrackPublication(Track.Source.Microphone);
     const source = pub?.track?.mediaStreamTrack;
     if (!player || !source || !/^CABLE Output(?:\s|$)/i.test(source.label) || pub?.isMuted || source.readyState !== 'live') {
-      setStatus('Connect Cocina Voice and unmute the room microphone first.');
+      setStatus(`Connect ${agent.app} and unmute the room microphone first.`);
       return;
     }
     try {
-      if (!headset || typeof player.setSinkId !== 'function') throw new Error('Choose your headphones, or enable “Also hear Emilia on my headphones” in the desktop app.');
+      if (!headset || typeof player.setSinkId !== 'function') throw new Error(`Choose your headphones, or enable “${agent.monitorOption}” in the desktop app.`);
       await player.setSinkId(headset);
       player.srcObject = new MediaStream([source]);
       await player.play();
       setListening(true);
-      setStatus('Headphone playback is on. Play a phrase in Cocina Voice.');
+      setStatus(`Headphone playback is on. Play a phrase in ${agent.app}.`);
     } catch (error) {
       stopListening();
       setStatus(error instanceof Error ? error.message : 'Headphone playback could not start.');
@@ -393,6 +399,17 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
     catch { return false; }
   });
   const autoAttempted = useRef(false);
+  const agentKey = `${preferenceKey}:agent`;
+  const [agentId, setAgentId] = useState<VoiceAgentId>(() => {
+    try { return localStorage.getItem(agentKey) === 'rory' ? 'rory' : 'emilia'; }
+    catch { return 'emilia'; }
+  });
+  const agent = VOICE_AGENTS[agentId];
+  const chooseAgent = (id: VoiceAgentId) => {
+    setAgentId(id);
+    setStatus(null);
+    try { localStorage.setItem(agentKey, id); } catch { /* choice still applies for this visit */ }
+  };
 
   const setInput = async (id: string, enabled: boolean, voice: boolean) => {
     const options = {
@@ -433,14 +450,14 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
       };
       setPreviousInput(restore);
       await setInput(cable.deviceId, !automatic || restore.enabled, true);
-      setStatus('CABLE Output is selected. Play a test phrase in Cocina Voice and confirm someone in the room can hear it.');
+      setStatus(`CABLE Output is selected. Play a test phrase in ${agent.app} and confirm someone in the room can hear it.`);
     } catch (error) {
       if (restore) {
         try {
           await setInput(restore.id, restore.enabled, false);
           setPreviousInput(null);
         } catch {
-          const message = 'Cocina Voice could not connect. Use Restore previous microphone or choose a device under Audio devices.';
+          const message = `${agent.app} could not connect. Use Restore previous microphone or choose a device under Audio devices.`;
           setStatus(message);
           if (automatic) onProblem(message);
           return;
@@ -449,9 +466,9 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
       const failure = MediaDeviceFailure.getFailure(error);
       const message = failure && failure !== MediaDeviceFailure.Other
         ? deviceFailureCopy(failure, 'audioinput')
-        : error instanceof Error ? error.message : 'Could not connect Cocina Voice.';
+        : error instanceof Error ? error.message : `Could not connect ${agent.app}.`;
       setStatus(message);
-      if (automatic) onProblem(`Cocina Voice auto-connect: ${message}`);
+      if (automatic) onProblem(`${agent.app} auto-connect: ${message}`);
     } finally {
       setBusy(false);
     }
@@ -481,31 +498,39 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
 
   return (
     <details name="conference-audio" className="pg-audio-settings pg-cocina-control">
-      <summary>Cocina Voice</summary>
+      <summary>AI voice · {agent.name}</summary>
       <div>
-        <strong>Emilia Cruz</strong>
-        <p>Open the Cocina Voice desktop app and select <strong>CABLE Input</strong> as its output. Use headphones for the meeting.</p>
+        <fieldset className="pg-voice-agents">
+          <legend>Who speaks</legend>
+          {(Object.keys(VOICE_AGENTS) as VoiceAgentId[]).map((id) => (
+            <label key={id} className="pg-voice-agent">
+              <input type="radio" name="pg-voice-agent" value={id} checked={agentId === id} disabled={busy} onChange={() => chooseAgent(id)} />
+              <span>{VOICE_AGENTS[id].name}</span>
+            </label>
+          ))}
+        </fieldset>
+        <p>Open the {agent.app} desktop app ({agent.launcher}) and select <strong>CABLE Input</strong> as its output. Use headphones for the meeting.</p>
         <button
           type="button"
           className="lk-button"
           disabled={busy || connection !== ConnectionState.Connected}
           onClick={() => void (previousInput ? restore() : connect())}
         >
-          {busy ? 'Switching audio…' : previousInput ? 'Restore previous microphone' : 'Send Cocina Voice to the room'}
+          {busy ? 'Switching audio…' : previousInput ? 'Restore previous microphone' : `Send ${agent.name}'s voice to the room`}
         </button>
         <audio ref={monitor} />
         {previousInput && (
           <div>
-            <p>To hear Emilia yourself, choose the headphones you are wearing. Use one headphone monitor at a time.</p>
-            <select value={headset} aria-label="Headphones for Emilia" onChange={event => { stopListening(); setHeadset(event.target.value); }}>
+            <p>To hear {agent.name} yourself, choose the headphones you are wearing. Use one headphone monitor at a time.</p>
+            <select value={headset} aria-label={`Headphones for ${agent.name}`} onChange={event => { stopListening(); setHeadset(event.target.value); }}>
               <option value="">Choose headphones</option>
               {headsets.map(device => <option key={device.deviceId} value={device.deviceId}>{device.label}</option>)}
             </select>
             <button type="button" className="lk-button" disabled={busy || !headset} aria-pressed={listening}
               onClick={() => listening ? stopListening() : void listen()}>
-              {listening ? 'Stop headphone playback' : 'Hear Emilia on headphones'}
+              {listening ? 'Stop headphone playback' : `Hear ${agent.name} on headphones`}
             </button>
-            {!headsets.length && <p>In the Cocina Voice desktop app, turn on “Also hear Emilia on my headphones”.</p>}
+            {!headsets.length && <p>In the {agent.app} desktop app, turn on “{agent.monitorOption}”.</p>}
           </div>
         )}
         <label className="pg-cocina-auto">
@@ -518,9 +543,9 @@ function CocinaVoiceControl({ preferenceKey, initialMicReady, onProblem }: {
               setStatus('This browser could not save the auto-connect preference.');
             }
           }} />
-          Automatically route Cocina Voice in this browser
+          Automatically route the AI voice in this browser
         </label>
-        <p>This switches your room microphone. To use automated replies, select <strong>Answer conference questions</strong> in Cocina Voice and share this meeting tab with tab audio.</p>
+        <p>This switches your room microphone. To use automated replies, select <strong>Answer conference questions</strong> in {agent.app} and share this meeting tab with tab audio.</p>
         {connection !== ConnectionState.Connected && <p>Join the call to switch audio.</p>}
         {status && <p role="status">{status}</p>}
       </div>
