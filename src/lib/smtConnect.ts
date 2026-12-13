@@ -70,6 +70,6 @@ export function connectStatusCopy(status: SmtStatus, smtConfigured: boolean): { 
     title: 'We saved your meter',
     body: smtConfigured
       ? 'Smart Meter Texas will email you an approval link shortly. Approve it, then come back to this page.'
-      : 'Smart Meter Texas will email you an approval link once our connection with them is switched on. Approve it, then come back to this page.',
+      : 'Power Genie saved your request. Automatic lookup is unavailable and no approval email has been sent. You can still check your usage at SmartMeterTexas.com.',
   };
 }
