@@ -254,6 +254,110 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- Partner pages
+-- A spokesperson, model, creator or business signs up at /partners and gets
+-- their own page at /p/<slug>. The slug is also the booking referral tag, so a
+-- consult booked from a partner page is saved with
+-- hub_appointments.referral_rep = slug. Writes and public reads go through the
+-- website server (/api/partner) with the service key, so email and phone never
+-- leave it. Dashboard members can read the list; anon has no access.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.hub_partners (
+  id           uuid primary key default gen_random_uuid(),
+  slug         text not null constraint hub_partners_slug_key unique
+                 check (slug ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'),
+  display_name text not null check (char_length(btrim(display_name)) between 1 and 80),
+  kind         text not null default 'other'
+                 check (kind in ('spokesperson', 'model', 'influencer', 'business', 'other')),
+  business_name text check (business_name is null or char_length(btrim(business_name)) between 1 and 80),
+  promo_code   text constraint hub_partners_promo_code_key unique
+                 check (promo_code is null or promo_code ~ '^[A-Z0-9-]{2,24}$'),
+  email        text not null constraint hub_partners_email_key unique
+                 check (email = lower(email) and char_length(email) <= 254),
+  phone        text not null check (char_length(phone) between 7 and 40),
+  status       text not null default 'active' check (status in ('active', 'paused')),
+  created_at   timestamptz not null default now()
+);
+
+-- An earlier run of this file made hub_partners with a required promo code and
+-- a different set of kinds. Bring that table up to the rules above, so a new
+-- sign-up cannot fail on an old rule or an old row. On a fresh table the same
+-- keys and checks are dropped and added again, so this runs safely any number
+-- of times.
+alter table public.hub_partners add column if not exists status text not null default 'active';
+
+do $$
+declare
+  old_name text;
+begin
+  for old_name in
+    select conname from pg_constraint
+    where conrelid = 'public.hub_partners'::regclass
+      and conname in (
+        'hub_partners_slug_check', 'hub_partners_slug_key',
+        'hub_partners_display_name_check', 'hub_partners_kind_check',
+        'hub_partners_business_name_check', 'hub_partners_promo_code_check',
+        'hub_partners_promo_code_key', 'hub_partners_email_check',
+        'hub_partners_email_key', 'hub_partners_phone_check',
+        'hub_partners_status_check'
+      )
+  loop
+    execute format('alter table public.hub_partners drop constraint %I', old_name);
+  end loop;
+
+  -- The promo code is optional now, and 'creator' is spelled 'influencer'.
+  execute 'alter table public.hub_partners alter column promo_code drop not null';
+  execute 'alter table public.hub_partners alter column kind set default ''other''';
+  execute 'update public.hub_partners set kind = ''influencer'' where kind = ''creator''';
+  execute 'update public.hub_partners set kind = ''other'' where kind is null or kind not in (''spokesperson'', ''model'', ''influencer'', ''business'', ''other'')';
+  execute 'update public.hub_partners set promo_code = left(upper(regexp_replace(promo_code, ''[^A-Za-z0-9-]'', '''', ''g'')), 24) where promo_code is not null';
+  execute 'update public.hub_partners set promo_code = null where promo_code is not null and char_length(promo_code) < 2';
+  execute 'update public.hub_partners set email = lower(btrim(email))';
+  execute 'update public.hub_partners set business_name = nullif(left(btrim(business_name), 80), '''') where business_name is not null';
+
+  -- New rows obey every rule. NOT VALID keeps older rows exactly as they are.
+  execute 'alter table public.hub_partners add constraint hub_partners_slug_check check (slug ~ ''^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'') not valid';
+  execute 'alter table public.hub_partners add constraint hub_partners_display_name_check check (char_length(btrim(display_name)) between 1 and 80) not valid';
+  execute 'alter table public.hub_partners add constraint hub_partners_kind_check check (kind in (''spokesperson'', ''model'', ''influencer'', ''business'', ''other'')) not valid';
+  execute 'alter table public.hub_partners add constraint hub_partners_business_name_check check (business_name is null or char_length(btrim(business_name)) between 1 and 80) not valid';
+  execute 'alter table public.hub_partners add constraint hub_partners_promo_code_check check (promo_code is null or promo_code ~ ''^[A-Z0-9-]{2,24}$'') not valid';
+  execute 'alter table public.hub_partners add constraint hub_partners_email_check check (email = lower(email) and char_length(email) <= 254) not valid';
+  execute 'alter table public.hub_partners add constraint hub_partners_phone_check check (char_length(phone) between 7 and 40) not valid';
+  execute 'alter table public.hub_partners add constraint hub_partners_status_check check (status in (''active'', ''paused'')) not valid';
+
+  -- The server tells a taken link from a taken email or promo code by these
+  -- keys. Rows an earlier run saved may repeat a value, so a key is skipped
+  -- with a notice instead of stopping the file.
+  begin
+    execute 'alter table public.hub_partners add constraint hub_partners_slug_key unique (slug)';
+  exception when unique_violation then
+    raise notice 'hub_partners: a slug repeats, so the unique rule on slug was skipped.';
+  end;
+  begin
+    execute 'alter table public.hub_partners add constraint hub_partners_email_key unique (email)';
+  exception when unique_violation then
+    raise notice 'hub_partners: an email repeats, so the unique rule on email was skipped.';
+  end;
+  begin
+    execute 'alter table public.hub_partners add constraint hub_partners_promo_code_key unique (promo_code)';
+  exception when unique_violation then
+    raise notice 'hub_partners: a promo code repeats, so the unique rule on promo code was skipped.';
+  end;
+end $$;
+
+alter table public.hub_partners enable row level security;
+revoke all on public.hub_partners from public, anon, authenticated;
+grant select on public.hub_partners to authenticated;
+
+-- The earlier run named this policy in lower case.
+drop policy if exists "members read partners" on public.hub_partners;
+drop policy if exists "Members read partners" on public.hub_partners;
+create policy "Members read partners"
+  on public.hub_partners for select to authenticated
+  using ((select public.is_hub_member()));
+
+-- ---------------------------------------------------------------------------
 -- Storage (all private). Upsert touches only these three hub bucket ids.
 -- ---------------------------------------------------------------------------
 
@@ -304,10 +408,12 @@ create policy "hub members read light bills" on storage.objects
 
 grant select, insert, update, delete on
   public.hub_allowlist, public.hub_profiles, public.hub_appointments,
-  public.hub_appointment_files, public.hub_google_credentials, public.hub_chat_messages
+  public.hub_appointment_files, public.hub_google_credentials, public.hub_chat_messages,
+  public.hub_partners
   to service_role;
 
-grant select on public.hub_profiles, public.hub_appointments, public.hub_appointment_files
+grant select on public.hub_profiles, public.hub_appointments, public.hub_appointment_files,
+  public.hub_partners
   to authenticated;
 grant select, insert, delete on public.hub_chat_messages to authenticated;
 

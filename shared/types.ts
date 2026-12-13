@@ -8,6 +8,9 @@ export const SMT_CONSENT_TEXT =
 /** Consent on the standalone /usage page, where no call is booked. */
 export const SMT_HOMEOWNER_CONSENT_TEXT =
   'I agree to share my Smart Meter Texas electricity usage with The Power Genie so it can review my last 12 months of usage. Smart Meter Texas will email me to approve this, and I can say no.'
+/** Consent shown on /usage, where a homeowner asks for their usage without booking a call. */
+export const SMT_HOMEOWNER_CONSENT_TEXT =
+  'I agree to share my Smart Meter Texas electricity usage with The Power Genie so it can show me my last 12 months and estimate my solar savings. Smart Meter Texas will email me to approve this before anything is shared, and the agreement lasts 12 months.'
 
 export const TCPA_TEXT =
   'I agree that The Power Genie and Sunrun consultant Horace Lawrence may call, text, and email me about this solar inquiry, including with autodialed or prerecorded messages. Consent is not required to purchase anything. Message and data rates may apply, and I can opt out later.'

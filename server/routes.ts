@@ -1,3 +1,4 @@
+import { readSmtConfig } from './smt/config.js'
 import { randomUUID } from 'node:crypto'
 import { handleVideoStudio } from './video-studio.js'
 import type { UIMessage } from 'ai'
@@ -24,6 +25,8 @@ import { handleTeslaLive, handleTeslaHistory } from './tesla.js'
 import { handleSequenceStatus, handleSequenceStart, handleSequencePause, handleSequenceResume, handleUnsubscribe } from './sequence.js'
 import { handleSmtLookup } from './smt/lookup.js'
 import { handleSmtShare } from './smt/share.js'
+import { handleSmtConnect, handleSmtConnectStatus } from './smt/connect.js'
+import { handlePartnerLookup, handlePartnerSignup } from './partner.js'
 
 const TEN_MINUTES = 10 * 60 * 1000
 
@@ -242,13 +245,14 @@ export async function handleInvite(request: Request): Promise<Response> {
 
 /** One function serves every assistant route. The widget calls /api/assistant?route=. */
 const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-share', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume'])
+const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-connect', 'smt-connect-status', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume', 'partner'])
 
 function assistantRoute(url: URL): string {
   if (url.pathname === '/api/assistant') {
     const route = url.searchParams.get('route') || ''
     if (ASSISTANT_ROUTES.has(route)) return `/api/${route}`
   }
-  const nested = url.pathname.match(/^\/api\/assistant\/(chat|uploads|bill|lead|slots|visit|invite)$/)
+  const nested = url.pathname.match(/^\/api\/assistant\/(chat|uploads|bill|lead|slots|visit|invite|partner)$/)
   if (nested) return `/api/${nested[1]}`
   return url.pathname
 }
@@ -291,10 +295,17 @@ export async function handleApi(request: Request): Promise<Response> {
     if (pathname === '/api/hub-bill' && request.method === 'POST') return await handleHubBill(request)
     if (pathname === '/api/visit' && request.method === 'POST') return await handleVisit(request)
     if (pathname === '/api/invite' && request.method === 'POST') return await handleInvite(request)
+    if (pathname === '/api/partner' && request.method === 'POST') return await handlePartnerSignup(request)
+    if (pathname === '/api/partner' && request.method === 'GET') return await handlePartnerLookup(request, url)
     if (pathname === '/api/workflow') return await handleWorkflow(request, url)
     if (pathname === '/api/conference') return await handleConference(request, url)
     if (pathname === '/api/smt') return await handleSmtLookup(request, url)
     if (pathname === '/api/smt-share') return await handleSmtShare(request, url)
+    if (pathname === '/api/smt-connect' && request.method === 'GET') {
+      return json({ configured: Boolean(readSmtConfig()) })
+    }
+    if (pathname === '/api/smt-connect' && request.method === 'POST') return await handleSmtConnect(request)
+    if (pathname === '/api/smt-connect-status' && request.method === 'POST') return await handleSmtConnectStatus(request)
     if (pathname === '/api/proposal' && (request.method === 'GET' || request.method === 'POST')) return await handleProposalPage(request, url)
     if (pathname === '/api/tesla/live' && request.method === 'GET') return handleTeslaLive(request)
     if (pathname === '/api/tesla/history' && request.method === 'GET') return handleTeslaHistory()

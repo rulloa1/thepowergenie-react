@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import './dashboard.css';
 import GuestAlerts from './GuestAlerts';
 import type { Session } from '@supabase/supabase-js';
-import { CalendarDays, CalendarPlus, FolderOpen, Inbox, LogOut, MessageCircle, Video } from 'lucide-react';
+import { CalendarDays, CalendarPlus, FolderOpen, Inbox, LogOut, MessageCircle, QrCode, Video } from 'lucide-react';
 import { useLeadFeed } from './useLeadFeed';
 import { hubNavFor } from './hubNav';
 import { hubTabFromLocation, type HubTab } from '../lib/siteRoutes';
@@ -15,6 +15,7 @@ const ConferenceDesk = lazy(() => import('./ConferenceDesk'));
 const FilesTab = lazy(() => import('./FilesTab'));
 const LeadsTab = lazy(() => import('./LeadsTab'));
 const ScheduleTab = lazy(() => import('./ScheduleTab'));
+const PartnersTab = lazy(() => import('./PartnersTab'));
 
 export interface Profile {
   id: string;
@@ -44,6 +45,7 @@ const TAB_ICONS = {
   schedule: CalendarDays,
   files: FolderOpen,
   conference: Video,
+  partners: QrCode,
 } as const;
 
 function roleLabel(role: Profile['role']): string {
@@ -570,6 +572,7 @@ function HubApp({
           {tab === 'files' && <FilesTab sample={isDemo} />}
           {tab === 'schedule' && <ScheduleTab profile={profile} adding={addingAppointment} setAdding={setAddingAppointment} />}
           {tab === 'conference' && <ConferenceDesk leads={leads.leads} sample={isDemo} />}
+          {tab === 'partners' && <PartnersTab sample={isDemo} />}
         </Suspense>
       </main>
     </div>

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarCheck, CalendarDays, Check, Clock, FileUp, Layers, Lock, Phone, X } from 'lucide-react';
-import { MeterFields, emptyMeter, meterBodyFrom, type MeterFormValues } from '../components/dashboard/MeterFields';
-import { readMeterRequest } from '../lib/esiId';
+import { MeterUsagePanel } from '../pages/MeterUsagePage';
 import { callFunction, supabase } from '../lib/supabase';
 import { usageStatusCopy } from '../lib/usage';
 import { BrandMark, Button, Notice, NotConfigured, Spinner, cn, inputClass, labelClass } from './ui';
@@ -47,10 +46,9 @@ export default function BookingPage({ embedded = false }: { embedded?: boolean }
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [booked, setBooked] = useState<Slot | null>(null);
-  const [meter, setMeter] = useState<MeterFormValues>(emptyMeter);
+  const [meterOpened, setMeterOpened] = useState(false);
   const [meterStatus, setMeterStatus] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const preparationRef = useRef<HTMLDetailsElement>(null);
   const pickerRef = useRef<SlotPickerHandle>(null);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -61,7 +59,7 @@ export default function BookingPage({ embedded = false }: { embedded?: boolean }
     trackInfoPageVisit('/book Consultation & Light Bill Intake');
   }, []);
 
-  const referral = readBookingReferral(new URLSearchParams(window.location.search));
+  const referral = readBookingReferral(new URLSearchParams(window.location.search), window.location.pathname);
   const noteHeader = supportsReferralFields ? '' : referralNoteHeader(referral.rep, referral.state);
 
   const load = useCallback(async () => {
@@ -113,25 +111,12 @@ export default function BookingPage({ embedded = false }: { embedded?: boolean }
 
     setFormError(null);
     const fd = new FormData(e.currentTarget);
-    const meterCheck = readMeterRequest(meterBodyFrom(meter), String(fd.get('email') || ''));
-    if (!meterCheck.ok) {
-      setFormError(meterCheck.message);
-      if (preparationRef.current) preparationRef.current.open = true;
-      document.getElementById('connect-meter')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
     fd.set('start', bookingSlot.start);
     fd.set('ref', referral.rep);
     fd.set('state', referral.state);
     if (noteHeader) fd.set('note', noteHeader + String(fd.get('note') || ''));
     fd.delete('bill');
     if (bill) fd.set('bill', bill, bill.name);
-    if (meterCheck.value) {
-      fd.set('meterEsiId', meterCheck.value.esiId);
-      fd.set('meterNumber', meterCheck.value.meterNumber);
-      fd.set('meterEmail', meterCheck.value.email);
-      fd.set('meterConsent', 'yes');
-    }
     setSubmitting(true);
     const { data, error } = await callFunction<BookingReceipt>('booking', { body: fd });
     setSubmitting(false);
@@ -170,6 +155,15 @@ export default function BookingPage({ embedded = false }: { embedded?: boolean }
       </header>}
 
       <main className={cn('mx-auto min-w-0 max-w-5xl px-4 sm:px-6', embedded ? 'pb-8 pt-6 sm:pt-8' : 'pb-24 pt-8 sm:pt-12')}>
+        <details id="connect-meter" onToggle={event => { if (event.currentTarget.open) setMeterOpened(true); }} className="mb-6 scroll-mt-24 rounded-2xl border border-[#FFC59E] bg-white shadow-sm">
+          <summary className="cursor-pointer rounded-2xl px-5 py-4 font-bold text-[#1A1A2E] focus-visible:outline-[#FF6B00]">
+            Smart Meter Texas · Check 12 months of electricity use
+            <span className="mt-1 block text-sm font-normal text-[#4A5568]">Enter your ESI ID and meter number from your bill. No appointment required.</span>
+          </summary>
+          <div className="mx-auto max-w-2xl px-3 pb-5 sm:px-6">
+            {meterOpened && <MeterUsagePanel embedded />}
+          </div>
+        </details>
         {booked ? (
           <Confirmation receipt={receipt} slot={booked} hadBill={!!bill} meterStatus={meterStatus} />
         ) : (
@@ -355,12 +349,12 @@ export default function BookingPage({ embedded = false }: { embedded?: boolean }
                   </div>
 
                   <BillingHistoryFields />
-                  <details ref={preparationRef} className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <details className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                     <summary className="cursor-pointer rounded-md text-[0.94rem] font-bold text-[#1A1A2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00]">
-                      Prepare for your call (optional)
+                      Upload your electric bill (optional)
                     </summary>
                     <p className="mb-4 mt-2 text-[0.84rem] leading-relaxed text-[#64748B]">
-                      You can book without uploading a bill or connecting your meter. Add these only if you want Horace to review your electricity use before the call.
+                      Upload your bill if you want Horace to review it before your call.
                     </p>
                     <div>
                       <span className={labelClass} id="bill-label">Upload electric bill statement (optional)</span>
@@ -414,7 +408,6 @@ export default function BookingPage({ embedded = false }: { embedded?: boolean }
                       </p>
                     </div>
 
-                    <MeterFields values={meter} onChange={setMeter} />
                   </details>
 
                   {formError && <Notice tone="error">{formError}</Notice>}

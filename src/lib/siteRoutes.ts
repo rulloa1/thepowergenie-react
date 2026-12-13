@@ -1,5 +1,7 @@
 /** Client routes for the public site. Old /node booking URLs redirect to the Referral Hub. */
 
+import { isPartnerSignupPath, partnerSlugFromPath } from '../../shared/partner';
+
 export type SitePage = 'privacy' | 'terms' | 'book' | 'bill' | 'usage' | 'dashboard' | 'homeowner' | 'room' | 'marketing';
 
 /** Brand family pages rendered by the marketing app. Gas Genie is reachable; its service stays marked coming soon. */
@@ -103,9 +105,9 @@ export function isHubPath(path: string): boolean {
   return !!root && HUB_ROOTS.has(root);
 }
 
-export type HubTab = 'leads' | 'chat' | 'files' | 'schedule' | 'conference';
+export type HubTab = 'leads' | 'chat' | 'files' | 'schedule' | 'conference' | 'partners';
 
-const HUB_TABS = new Set<HubTab>(['leads', 'chat', 'files', 'schedule', 'conference']);
+const HUB_TABS = new Set<HubTab>(['leads', 'chat', 'files', 'schedule', 'conference', 'partners']);
 
 function asHubTab(value: string | null | undefined): HubTab | null {
   return value && HUB_TABS.has(value as HubTab) ? value as HubTab : null;
@@ -155,7 +157,7 @@ export function sitePage(path: string): SitePage {
  * the bubble stays off /dashboard, including the signed-in dashboard and its sign-in screen.
  */
 export function showMarketingAssistant(page: SitePage): boolean {
-  return page !== 'dashboard' && page !== 'room' && page !== 'bill';
+  return page !== 'dashboard' && page !== 'room' && page !== 'bill' && page !== 'usage';
 }
 
 /** Accent for the chat bubble. The journey, booking, legal, and portal pages use Power Genie orange. */
@@ -172,6 +174,8 @@ export function showRouterLegalFooter(path: string): boolean {
   const normalized = normalizePath(path);
   if (normalized === '/') return false;
   if (brandPageFromPath(normalized)) return false;
+  // Partner pages are the homepage layout, which renders its own footer.
+  if (isPartnerSignupPath(normalized) || partnerSlugFromPath(normalized)) return false;
   if (isRoomPath(normalized)) return false;
   // /bill is a bare intake link; it carries its own two-line legal footer.
   if (normalized === '/bill') return false;

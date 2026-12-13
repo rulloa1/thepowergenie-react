@@ -29,6 +29,15 @@ describe('public routes', () => {
     expect(showRouterLegalFooter('/')).toBe(false);
   });
 
+  it('renders partner pages with the homepage layout and its own footer', () => {
+    expect(sitePage('/partners')).toBe('marketing');
+    expect(sitePage('/p/jaylen25')).toBe('marketing');
+    expect(showRouterLegalFooter('/partners')).toBe(false);
+    expect(showRouterLegalFooter('/partners/')).toBe(false);
+    expect(showRouterLegalFooter('/p/jaylen25')).toBe(false);
+    expect(showMarketingAssistant(sitePage('/p/jaylen25'))).toBe(true);
+  });
+
   it('keeps Referral Hub routes and redirects the old /node booking URLs', () => {
     expect(sitePage('/book')).toBe('book');
     expect(sitePage('/usage')).toBe('usage');
@@ -60,6 +69,9 @@ describe('public routes', () => {
     expect(showMarketingAssistant(sitePage('/portal'))).toBe(true);
     expect(showMarketingAssistant(sitePage('/dashboard'))).toBe(false);
     expect(showMarketingAssistant(sitePage('/pipeline'))).toBe(false);
+    expect(sitePage('/usage')).toBe('usage');
+    expect(sitePage(normalizePath('/usage/'))).toBe('usage');
+    expect(showMarketingAssistant(sitePage('/usage'))).toBe(false);
     expect(sitePage('/room')).toBe('room');
     expect(sitePage('/room/abcdefghijklmnopqrstuvwxyz012345')).toBe('room');
     expect(showMarketingAssistant(sitePage('/room'))).toBe(false);
