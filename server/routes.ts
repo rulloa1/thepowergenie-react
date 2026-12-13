@@ -25,6 +25,15 @@ import { handleTeslaLive, handleTeslaHistory } from './tesla.js'
 import { handleSequenceStatus, handleSequenceStart, handleSequencePause, handleSequenceResume, handleUnsubscribe } from './sequence.js'
 import { handleSmtLookup } from './smt/lookup.js'
 import { handleSmtConnect, handleSmtConnectStatus } from './smt/connect.js'
+import { createPartner, findPartner, parsePartnerSignup, partnerLink, partnerQr, sendPartnerPage } from './partners.js'
+
+/** A missing database gets a partner-page message instead of the booking one. */
+function partnerUnavailable(error: unknown): never {
+  if (error instanceof HttpError && error.status === 503) {
+    throw new HttpError(503, 'Partner pages are not available right now. Please try again in a moment.')
+  }
+  throw error
+}
 
 const TEN_MINUTES = 10 * 60 * 1000
 
@@ -200,6 +209,32 @@ export async function handleLead(request: Request): Promise<Response> {
   return json({ ok: true, confirmation })
 }
 
+/**
+ * A spokesperson, model, creator or business asks for their own page.
+ * The server saves them, then emails and texts the link and a QR code.
+ * The saved form returns the public partner fields, the link and the QR image.
+ */
+export async function handlePartnerSignup(request: Request): Promise<Response> {
+  guard(request, 'partner-signup', 5, 30 * 60 * 1000)
+  const body = await readWebJson(request, 8_000)
+  const input = parsePartnerSignup(body)
+  const partner = await createPartner(input).catch(partnerUnavailable)
+  const link = partnerLink(partner.ref)
+  const qr = partnerQr(link)
+  const sent = await sendPartnerPage(input, link, qr)
+  return json({ ok: true, partner, link, qr, sent })
+}
+
+/** Public read of one partner page. Email and phone are never returned. */
+export async function handlePartnerLookup(request: Request, url: URL): Promise<Response> {
+  assertSameOrigin(request)
+  enforceRateLimit(`partner:${clientIp(request)}`, 120, TEN_MINUTES)
+  const slug = (url.searchParams.get('slug') || '').trim().toLowerCase().slice(0, 60)
+  const partner = await findPartner(slug).catch(partnerUnavailable)
+  if (!partner) return json({ error: 'That partner page does not exist.' }, 404)
+  return json({ partner })
+}
+
 function requestUrl(request: Request): URL {
   try {
     return new URL(request.url)
@@ -242,7 +277,7 @@ export async function handleInvite(request: Request): Promise<Response> {
 
 
 /** One function serves every assistant route. The widget calls /api/assistant?route=. */
-const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-connect', 'smt-connect-status', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume'])
+const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-connect', 'smt-connect-status', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume', 'partner', 'partner-signup'])
 
 function assistantRoute(url: URL): string {
   if (url.pathname === '/api/assistant') {
@@ -292,6 +327,8 @@ export async function handleApi(request: Request): Promise<Response> {
     if (pathname === '/api/hub-bill' && request.method === 'POST') return await handleHubBill(request)
     if (pathname === '/api/visit' && request.method === 'POST') return await handleVisit(request)
     if (pathname === '/api/invite' && request.method === 'POST') return await handleInvite(request)
+    if (pathname === '/api/partner-signup' && request.method === 'POST') return await handlePartnerSignup(request)
+    if (pathname === '/api/partner' && request.method === 'GET') return await handlePartnerLookup(request, url)
     if (pathname === '/api/workflow') return await handleWorkflow(request, url)
     if (pathname === '/api/conference') return await handleConference(request, url)
     if (pathname === '/api/smt') return await handleSmtLookup(request, url)

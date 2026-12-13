@@ -1,6 +1,6 @@
 /** Client routes for the public site. Old /node booking URLs redirect to the Referral Hub. */
 
-export type SitePage = 'privacy' | 'terms' | 'book' | 'bill' | 'usage' | 'dashboard' | 'homeowner' | 'room' | 'marketing';
+export type SitePage = 'privacy' | 'terms' | 'book' | 'bill' | 'usage' | 'dashboard' | 'homeowner' | 'room' | 'partner-signup' | 'partner' | 'marketing';
 
 /** Brand family pages rendered by the marketing app. Gas Genie is reachable; its service stays marked coming soon. */
 export const BRAND_PAGES = ['brands', 'celebrity-solar', 'hip-hop-solar', 'gas-genie'] as const;
@@ -103,9 +103,9 @@ export function isHubPath(path: string): boolean {
   return !!root && HUB_ROOTS.has(root);
 }
 
-export type HubTab = 'leads' | 'chat' | 'files' | 'schedule' | 'conference';
+export type HubTab = 'leads' | 'chat' | 'files' | 'schedule' | 'conference' | 'partners';
 
-const HUB_TABS = new Set<HubTab>(['leads', 'chat', 'files', 'schedule', 'conference']);
+const HUB_TABS = new Set<HubTab>(['leads', 'chat', 'files', 'schedule', 'conference', 'partners']);
 
 function asHubTab(value: string | null | undefined): HubTab | null {
   return value && HUB_TABS.has(value as HubTab) ? value as HubTab : null;
@@ -138,7 +138,19 @@ export function roomInviteFromPath(pathname: string): string | null {
   return /^[A-Za-z0-9_-]{32,80}$/.test(parts[1]) ? parts[1] : null;
 }
 
+const PARTNER_SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+
+/** The partner handle in `/p/<slug>`, or null for any other path. */
+export function partnerSlugFromPath(pathname: string): string | null {
+  const parts = normalizePath(pathname).split('/').filter(Boolean);
+  if (parts.length !== 2 || parts[0] !== 'p') return null;
+  return PARTNER_SLUG.test(parts[1]) ? parts[1] : null;
+}
+
+/** `/partners` is the page you send to spokespeople and businesses. */
 export function sitePage(path: string): SitePage {
+  if (normalizePath(path) === '/partners') return 'partner-signup';
+  if (partnerSlugFromPath(path)) return 'partner';
   if (path === '/privacy') return 'privacy';
   if (path === '/terms') return 'terms';
   if (path === '/book') return 'book';
@@ -155,7 +167,8 @@ export function sitePage(path: string): SitePage {
  * the bubble stays off /dashboard, including the signed-in dashboard and its sign-in screen.
  */
 export function showMarketingAssistant(page: SitePage): boolean {
-  return page !== 'dashboard' && page !== 'room' && page !== 'bill' && page !== 'usage';
+  // The partner sign-up page is its own form; the chat bubble stays off it.
+  return page !== 'dashboard' && page !== 'room' && page !== 'bill' && page !== 'usage' && page !== 'partner-signup';
 }
 
 /** Accent for the chat bubble. The journey, booking, legal, and portal pages use Power Genie orange. */
@@ -175,5 +188,7 @@ export function showRouterLegalFooter(path: string): boolean {
   if (isRoomPath(normalized)) return false;
   // /bill is a bare intake link; it carries its own two-line legal footer.
   if (normalized === '/bill') return false;
+  // A partner page renders the full site including its own footer.
+  if (partnerSlugFromPath(normalized)) return false;
   return true;
 }

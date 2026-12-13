@@ -254,6 +254,34 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- Partner pages
+-- A spokesperson, model, creator or business signs up at /partners and gets
+-- their own page at /p/<slug>. The website server saves the row, then emails
+-- and texts the link and a QR code. Email and phone stay on the server: this
+-- table has RLS on and no policies, so only the service role can read it.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.hub_partners (
+  id            uuid primary key default gen_random_uuid(),
+  slug          text not null unique check (slug ~ '^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$'),
+  display_name  text not null check (char_length(display_name) between 2 and 80),
+  kind          text not null default 'spokesperson'
+                check (kind in ('spokesperson', 'model', 'business', 'creator')),
+  business_name text check (char_length(business_name) <= 120),
+  promo_code    text not null check (char_length(promo_code) between 2 and 40),
+  email         text not null check (char_length(email) <= 254),
+  phone         text not null check (char_length(phone) <= 40),
+  created_at    timestamptz not null default now()
+);
+create index if not exists hub_partners_created_idx on public.hub_partners (created_at desc);
+alter table public.hub_partners enable row level security;
+-- Dashboard members may list partner pages. Writes stay on the website server,
+-- and the public landing page reads through it too.
+drop policy if exists "members read partners" on public.hub_partners;
+create policy "members read partners" on public.hub_partners
+  for select to authenticated using (public.is_hub_member());
+
+-- ---------------------------------------------------------------------------
 -- Storage (all private). Upsert touches only these three hub bucket ids.
 -- ---------------------------------------------------------------------------
 
@@ -304,10 +332,12 @@ create policy "hub members read light bills" on storage.objects
 
 grant select, insert, update, delete on
   public.hub_allowlist, public.hub_profiles, public.hub_appointments,
-  public.hub_appointment_files, public.hub_google_credentials, public.hub_chat_messages
+  public.hub_appointment_files, public.hub_google_credentials, public.hub_chat_messages,
+  public.hub_partners
   to service_role;
 
-grant select on public.hub_profiles, public.hub_appointments, public.hub_appointment_files
+grant select on public.hub_profiles, public.hub_appointments, public.hub_appointment_files,
+  public.hub_partners
   to authenticated;
 grant select, insert, delete on public.hub_chat_messages to authenticated;
 

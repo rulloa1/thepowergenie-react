@@ -4,7 +4,7 @@ import { MeterUsagePanel } from '../pages/MeterUsagePage';
 import { callFunction, supabase } from '../lib/supabase';
 import { usageStatusCopy } from '../lib/usage';
 import { BrandMark, Button, Notice, NotConfigured, Spinner, cn, inputClass, labelClass } from './ui';
-import { readBookingReferral, referralNoteHeader } from './bookingReferral';
+import { readBookingPromo, readBookingReferral, referralNoteHeader } from './bookingReferral';
 import BillingHistoryFields from './BillingHistoryFields';
 import { SlotPicker, type SlotPickerHandle } from './SlotPicker';
 import { formatBytes, formatDay, formatShortDay, formatTime } from './time';
@@ -59,8 +59,12 @@ export default function BookingPage({ embedded = false }: { embedded?: boolean }
     trackInfoPageVisit('/book Consultation & Light Bill Intake');
   }, []);
 
-  const referral = readBookingReferral(new URLSearchParams(window.location.search));
-  const noteHeader = supportsReferralFields ? '' : referralNoteHeader(referral.rep, referral.state);
+  const params = new URLSearchParams(window.location.search);
+  const referral = readBookingReferral(params);
+  const promo = readBookingPromo(params);
+  // The promo code goes in the note even when the function reads ref/state itself.
+  const noteHeader = (supportsReferralFields ? '' : referralNoteHeader(referral.rep, referral.state))
+    + (promo ? `Promo code: ${promo}\n` : '');
 
   const load = useCallback(async () => {
     if (!supabase) return;

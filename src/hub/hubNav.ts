@@ -12,6 +12,7 @@ export const HUB_NAV: readonly HubNavItem[] = [
   { id: 'chat', label: 'Chat' },
   { id: 'schedule', label: 'Appointments' },
   { id: 'files', label: 'Files' },
+  { id: 'partners', label: 'Partner pages' },
 ];
 
 export function hubNavFor(_role: 'owner' | 'admin' | string | null | undefined): readonly HubNavItem[] {

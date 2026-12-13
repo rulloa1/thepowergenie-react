@@ -159,6 +159,8 @@ interface ScrollWorldProps {
   hasFollowingContent?: boolean;
   onQuoteClick?: () => void;
   onNavigateBrands?: () => void;
+  /** Partner line shown above the top bar: "<Name> presents the PowerGenie Experience". */
+  partnerBanner?: React.ReactNode;
 }
 
 const navLinkClass = 'sw-nav__item whitespace-nowrap font-inherit text-[0.82rem] no-underline border-0 bg-transparent cursor-pointer px-3.5 py-1.5 rounded-full transition-all duration-200 text-[var(--sw-ink-soft)] hover:text-[var(--sw-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent)]';
@@ -174,7 +176,7 @@ function followBrands(
   if (details) details.open = false;
 }
 
-export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra, hasFollowingContent = false, onQuoteClick, onNavigateBrands }: ScrollWorldProps) {
+export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra, hasFollowingContent = false, onQuoteClick, onNavigateBrands, partnerBanner }: ScrollWorldProps) {
   // Text only: the effects keep reading config.sections, so a language switch never reloads clips.
   const shown = useMemo(
     () => config.sections.map((section) => ({ ...section, ...(text?.[section.id] ?? {}) })),
@@ -860,8 +862,14 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
         '--sw-accent-ink': accentInk(activeAccent),
       } as React.CSSProperties}
     >
+      {partnerBanner && (
+        <div className="sw-partner-banner fixed top-0 left-0 right-0 z-[55] flex h-9 items-center justify-center bg-[#1A1A2E] text-white">
+          {partnerBanner}
+        </div>
+      )}
+
       {/* Top Bar */}
-      <div className="sw-topbar fixed bg-[color-mix(in_srgb,var(--sw-bg)_78%,transparent)] backdrop-blur-md border-b border-[color-mix(in_srgb,var(--sw-ink)_8%,transparent)] top-0 left-0 right-0 z-50 flex items-center justify-between gap-4 p-[clamp(10px,1.6vw,18px)_clamp(18px,5vw,64px)]">
+      <div className={cn("sw-topbar fixed bg-[color-mix(in_srgb,var(--sw-bg)_78%,transparent)] backdrop-blur-md border-b border-[color-mix(in_srgb,var(--sw-ink)_8%,transparent)] left-0 right-0 z-50 flex items-center justify-between gap-4 p-[clamp(10px,1.6vw,18px)_clamp(18px,5vw,64px)]", partnerBanner ? 'top-9' : 'top-0')}>
         {config.brand && (
           <button onClick={() => jumpTo(0)} className="sw-brand shrink-0 flex items-center gap-[10px] no-underline text-[var(--sw-ink)] bg-transparent border-0 p-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent)] rounded-xl" aria-label={`${config.brand.name} home`}>
             {config.brand.logo ? (
@@ -961,7 +969,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
       </div>
 
       {/* Scrollbar */}
-      <div className="sw-scrollbar fixed top-0 left-0 right-0 h-[3px] z-60 bg-[color-mix(in_srgb,var(--sw-accent)_14%,transparent)]">
+      <div className={cn("sw-scrollbar fixed left-0 right-0 h-[3px] z-60 bg-[color-mix(in_srgb,var(--sw-accent)_14%,transparent)]", partnerBanner ? 'top-9' : 'top-0')}>
         <span ref={scrollbarFillRef} className="block h-full w-full origin-left scale-x-0 bg-[var(--sw-accent)]" />
       </div>
 
@@ -1008,6 +1016,8 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
             aria-label={s.label || s.title}
             className={cn(
               "sw-copy absolute left-[clamp(18px,5vw,64px)] opacity-0 will-change-[opacity,transform] md:block flex flex-col items-start max-md:right-[clamp(18px,5vw,64px)] max-md:top-auto max-md:bottom-[calc(clamp(32px,8dvh,70px)+env(safe-area-inset-bottom))] max-md:w-auto max-md:max-w-[560px]",
+              // The partner line sits above the bar; keep the first headline clear of it.
+              partnerBanner && 'md:pt-9',
               s.id === 'home'
                 ? "top-[max(104px,calc(50%-210px))] w-[min(48vw,520px)] max-lg:w-[min(54vw,500px)]"
                 : "top-[max(112px,calc(50%-230px))] w-[min(42vw,460px)]"

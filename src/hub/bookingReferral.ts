@@ -6,6 +6,11 @@ export function readBookingReferral(params: URLSearchParams) {
   return { rep, state: /^[A-Z]{2}$/.test(state) ? state : '' };
 }
 
+/** Partner page promo code (`?promo=`). Letters, numbers and dashes only. */
+export function readBookingPromo(params: URLSearchParams) {
+  return (params.get('promo') || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 40);
+}
+
 export function referralNoteHeader(rep: string, state: string) {
   if (!rep && !state) return '';
   return prefix + new URLSearchParams({ ref: rep, state }).toString() + '\n';
