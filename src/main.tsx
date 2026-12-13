@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import App from './App'
 import PowerGenieAssistant from './components/assistant/PowerGenieAssistant'
 import LegalFooter from './components/LegalFooter'
-import { legacyNodeRedirect, normalizePath, roomInviteFromPath, showMarketingAssistant, showRouterLegalFooter, sitePage } from './lib/siteRoutes'
+import { legacyNodeRedirect, normalizePath, partnerSlugFromPath, roomInviteFromPath, showMarketingAssistant, showRouterLegalFooter, sitePage } from './lib/siteRoutes'
 import PrivacyPage from './pages/PrivacyPage'
 import TermsPage from './pages/TermsPage'
 import { Analytics } from '@vercel/analytics/react'
@@ -18,6 +18,8 @@ const HomeownerPortal = lazy(() => import('./pages/HomeownerPortalPage'))
 const ConferenceJoin = lazy(() => import('./pages/ConferenceJoinPage'))
 const BillIntake = lazy(() => import('./pages/BillIntakePage'))
 const MeterUsage = lazy(() => import('./pages/MeterUsagePage'))
+const PartnerSignup = lazy(() => import('./pages/PartnerSignupPage'))
+const PartnerLanding = lazy(() => import('./pages/PartnerLandingPage'))
 
 const path = normalizePath(window.location.pathname)
 const legacyTarget = legacyNodeRedirect(path)
@@ -34,6 +36,8 @@ if (legacyTarget) {
     sitePage(path) === 'dashboard' ? <HubDashboard /> :
     sitePage(path) === 'homeowner' ? <HomeownerPortal /> :
     sitePage(path) === 'room' ? <ConferenceJoin token={roomInviteFromPath(path)} /> :
+    sitePage(path) === 'partner-signup' ? <PartnerSignup /> :
+    sitePage(path) === 'partner' ? <PartnerLanding slug={partnerSlugFromPath(path) ?? ''} /> :
     <App />
 
   ReactDOM.createRoot(document.getElementById('root')!).render(

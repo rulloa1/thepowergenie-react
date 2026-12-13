@@ -8,6 +8,7 @@ import { LanguageSwitcher, fill, useLang, type Strings } from './i18n';
 import { useVisitorPlace } from './lib/useVisitorPlace';
 import type { SectionText } from './components/ScrollWorld';
 import { readBookingReferral } from './hub/bookingReferral';
+import type { PartnerSummary } from './lib/partners';
 
 const EmbeddedBooking = lazy(() => import('./hub/BookingPage'));
 
@@ -247,8 +248,13 @@ if (!GARAGE_SCENES_READY) {
     .map((section) => section.id === 'battery' ? { ...section, label: 'Daytime charging', energyFlow: 'charging' } : section);
 }
 
-// Main application component
-export default function App() {
+/**
+ * On a partner's own page (/p/<slug>): `partner` puts
+ * "<Name> presents the PowerGenie Experience" above the site and keeps the
+ * partner's promo code next to the booking form. `partnerPage` alone shows a
+ * generic banner when the partner lookup failed.
+ */
+export default function App({ partner, partnerPage }: { partner?: PartnerSummary; partnerPage?: boolean } = {}) {
   const [referral] = useState(() => readBookingReferral(new URLSearchParams(window.location.search)));
   const bookHref = bookingHref(referral);
   const [worldConfig] = useState(() => withBookingHref(config, bookHref));
@@ -393,6 +399,18 @@ export default function App() {
           ctaLabel={t.book}
           topbarExtra={<LanguageSwitcher />}
           hasFollowingContent
+          partnerBanner={partner || partnerPage ? (
+            <p className="m-0 truncate px-4 text-center text-[0.78rem] font-semibold tracking-[0.02em]">
+              {partner ? (
+                <>
+                  <span className="font-bold text-[#FF8A2B]">{partner.displayName}</span>
+                  {' presents the PowerGenie Experience'}
+                </>
+              ) : (
+                'The PowerGenie Experience'
+              )}
+            </p>
+          ) : undefined}
           onNavigateBrands={() => handleNavigate('brands')}
         />
       </main>
@@ -425,6 +443,16 @@ export default function App() {
           <p className="quote-panel__eyebrow m-0 text-[0.72rem] font-bold tracking-[0.14em] uppercase text-[#A84300]">{t.quote.eyebrow}</p>
         </div>
         <h2 id="quote-title" className="m-0 mb-4 text-[#1A1A2E] font-bold text-[clamp(1.85rem,3.8vw,2.8rem)] tracking-tight leading-[1.08]">{place.name ? fill(t.quote.titlePlace, { place: place.name }) : t.quote.title}</h2>
+        {partner && (
+          <p className="mb-5 mt-0 flex flex-wrap items-center gap-2 text-[0.92rem] font-semibold text-[#4A5568]">
+            <span>Presented by <strong className="text-[#1A1A2E]">{partner.displayName}</strong>{partner.businessName ? ` · ${partner.businessName}` : ''}</span>
+            {partner.promoCode && (
+              <span className="rounded-full border border-[#FFD0AD] bg-[#FFF8F3] px-2.5 py-1 text-[0.8rem] font-extrabold tracking-wide text-[#9A3412]">
+                Promo code {partner.promoCode}
+              </span>
+            )}
+          </p>
+        )}
         <div className="mb-7">
           <button
             type="button"
