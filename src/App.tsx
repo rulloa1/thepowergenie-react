@@ -9,20 +9,44 @@ import { useVisitorPlace } from './lib/useVisitorPlace';
 import type { SectionText } from './components/ScrollWorld';
 import { readBookingReferral } from './hub/bookingReferral';
 import PartnerSignup from './components/PartnerSignup';
-import { usePartnerName } from './lib/partner';
+import { usePartner } from './lib/partner';
+import { supabaseConfigured } from './lib/supabaseEnv';
+import type { Presenter } from './components/ScrollWorld';
 import { isPartnerSignupPath, partnerSlugFromPath } from '../shared/partner';
 
 const PRESENTS = 'presents the PowerGenie Experience';
+const ASSET_PATH = /^assets(?:-v[0-9]+)?\//;
+
+/**
+ * The scene media and logo paths are written relative ("assets/..."), which only works on
+ * one-segment pages. Partner pages live at /p/<slug>, so make every asset path start at
+ * the site root. Same files, same URLs on "/".
+ */
+function rootAssets<T>(value: T): T {
+  if (typeof value === 'string') return (ASSET_PATH.test(value) ? `/${value}` : value) as T;
+  if (Array.isArray(value)) return value.map(rootAssets) as T;
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, rootAssets(entry)])) as T;
+  }
+  return value;
+}
 const PARTNER_CTA = 'Get your partner link';
 
 const EmbeddedBooking = lazy(() => import('./hub/BookingPage'));
+
+function partnerDetail(partner: { businessName: string | null; promoCode: string | null }): string | undefined {
+  const parts = [partner.businessName, partner.promoCode ? `Promo code ${partner.promoCode}` : null].filter(Boolean);
+  return parts.length ? parts.join(' · ') : undefined;
+}
 
 /**
  * Referral links (`/?ref=NAME&state=TX`) open this homepage with the booking form embedded
  * in the quote panel, so every "Book" button scrolls there and the lead keeps its referral tag.
  */
 function bookingHref(referral: { rep: string }): string {
-  return referral.rep ? '#book' : '/book';
+  if (!referral.rep) return '/book';
+  // Without the Supabase keys the quote panel shows the Sunrun form, which has no #book anchor.
+  return supabaseConfigured ? '#book' : '#quote';
 }
 
 function withBookingHref(base: Config, href: string): Config {
@@ -260,16 +284,19 @@ export default function App() {
   const [partnerSignup] = useState(() => isPartnerSignupPath(window.location.pathname));
   // /p/<slug>: the full site under "<name> presents the PowerGenie Experience"; bookings carry the slug as ref.
   const [partnerSlug] = useState(() => partnerSlugFromPath(window.location.pathname));
-  const partnerName = usePartnerName(partnerSlug);
+  const partner = usePartner(partnerSlug);
+  const partnerName = partner?.displayName ?? null;
   const bookHref = partnerSignup ? '#partner-signup' : bookingHref(referral);
-  const [worldConfig] = useState(() => withBookingHref(config, bookHref));
+  const [worldConfig] = useState(() => withBookingHref(rootAssets(config), bookHref));
   const { t } = useLang();
   const bookLabel = partnerSignup ? PARTNER_CTA : t.book;
   const place = useVisitorPlace();
   const worldText = useMemo(() => sectionText(t, place.name, bookHref, bookLabel, !partnerSignup), [t, place.name, bookHref, bookLabel, partnerSignup]);
-  const presenter = partnerSignup
-    ? { name: 'Your name here', line: PRESENTS, cta: { label: `${PARTNER_CTA} ↓`, href: '#partner-signup' } }
-    : partnerName ? { name: partnerName, line: PRESENTS } : undefined;
+  const presenter: Presenter | undefined = partnerSignup
+    ? { eyebrow: 'Partner preview', name: 'Your name here', line: PRESENTS, cta: { label: `${PARTNER_CTA} ↓`, href: '#partner-signup' } }
+    : partner ? { eyebrow: 'A personal invitation', name: partner.displayName, line: PRESENTS, detail: partnerDetail(partner), ribbon: true } : undefined;
+  // Booking needs the site's Supabase keys. Without them, partner and ?ref= visitors get the Sunrun form instead of a dead end.
+  const embedBooking = Boolean(referral.rep) && supabaseConfigured;
 
   useEffect(() => {
     if (!partnerName && !partnerSignup) return;
@@ -451,6 +478,20 @@ export default function App() {
           <p className="quote-panel__eyebrow m-0 text-[0.72rem] font-bold tracking-[0.14em] uppercase text-[#A84300]">{t.quote.eyebrow}</p>
         </div>
         <h2 id="quote-title" className="m-0 mb-4 text-[#1A1A2E] font-bold text-[clamp(1.85rem,3.8vw,2.8rem)] tracking-tight leading-[1.08]">{place.name ? fill(t.quote.titlePlace, { place: place.name }) : t.quote.title}</h2>
+        {partner && (
+          <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="partner-quote-line">
+            <p className="m-0 text-[1rem] text-[#4A5568]">
+              Presented by{' '}
+              <strong className="font-extrabold text-transparent bg-clip-text bg-[linear-gradient(100deg,#FF6B00,#C24E00)]">{partner.displayName}</strong>
+              {partner.businessName && <span className="text-[#4A5568]"> · {partner.businessName}</span>}
+            </p>
+            {partner.promoCode && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FF6B00]/30 bg-[#FFF4EA] px-3 py-1 text-[0.8rem] font-bold tracking-[0.04em] text-[#A84300]">
+                Promo code <span className="font-mono">{partner.promoCode}</span>
+              </span>
+            )}
+          </div>
+        )}
         <div className="mb-7">
           <button
             type="button"
@@ -496,7 +537,7 @@ export default function App() {
             </ul>
             <p className="m-0 mt-4 text-[0.75rem] leading-relaxed text-[#8FAEC7]">{t.quote.footnote}</p>
           </aside>
-          {referral.rep ? (
+          {embedBooking ? (
           <div className="quote-panel__formwrap min-w-0 rounded-[22px] border border-[#1A1A2E]/8 shadow-[0_16px_40px_rgba(10,20,40,0.1)]" id="book">
             <Suspense fallback={<p className="m-0 p-8 text-center text-[#4A5568]">{t.quote.loadingForm}</p>}>
               <EmbeddedBooking embedded />

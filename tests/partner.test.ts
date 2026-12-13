@@ -34,7 +34,7 @@ test('validates the sign-up and prefers the promo code for the link', () => {
   const parsed = parsePartnerSignup({ displayName: ' Jaylen  Carter ', kind: 'model', promoCode: 'jaylen25', email: 'Jay@Example.com', phone: '(713) 555-0100' })
   assert.ok(parsed.ok)
   if (!parsed.ok) return
-  assert.deepEqual(parsed.value, { displayName: 'Jaylen Carter', kind: 'model', promoCode: 'JAYLEN25', email: 'jay@example.com', phone: '(713) 555-0100' })
+  assert.deepEqual(parsed.value, { displayName: 'Jaylen Carter', kind: 'model', businessName: null, promoCode: 'JAYLEN25', email: 'jay@example.com', phone: '(713) 555-0100' })
   assert.equal(preferredPartnerSlug(parsed.value), 'jaylen25')
   assert.equal(preferredPartnerSlug({ displayName: 'Sol Café', promoCode: null }), 'sol-cafe')
   assert.equal(parsePartnerSignup({ displayName: 'X', email: 'nope', phone: '7135550100' }).ok, false)
@@ -97,16 +97,19 @@ function signup(body: Row): Request {
 }
 
 test('creates a partner and returns the link and QR code', async () => {
-  const response = await handlePartnerSignup(signup({ displayName: 'Jaylen Carter', kind: 'model', promoCode: 'JAYLEN25', email: 'jay@example.com', phone: '7135550100' }))
+  const response = await handlePartnerSignup(signup({ displayName: 'Jaylen Carter', kind: 'model', businessName: 'Carter Media', promoCode: 'JAYLEN25', email: 'jay@example.com', phone: '7135550100' }))
   assert.equal(response.status, 200)
-  const data = await response.json() as { partner: { slug: string; link: string; qrUrl: string; existing: boolean }; emailed: boolean }
+  const data = await response.json() as { partner: { slug: string; businessName: string | null; promoCode: string | null; link: string; qrUrl: string; existing: boolean }; emailed: boolean }
   assert.equal(data.partner.slug, 'jaylen25')
+  assert.equal(data.partner.businessName, 'Carter Media')
+  assert.equal(data.partner.promoCode, 'JAYLEN25')
   assert.equal(data.partner.link, 'https://thepowergenie.theroyeffect.com/p/jaylen25')
   assert.match(data.partner.qrUrl, /^https:\/\/api\.qrserver\.com\//)
   assert.equal(data.partner.existing, false)
   assert.equal(data.emailed, false)
   assert.equal(posts.length, 1)
   assert.equal(posts[0].promo_code, 'JAYLEN25')
+  assert.equal(posts[0].business_name, 'Carter Media')
 })
 
 test('a second business with the same name gets the next free slug', async () => {
@@ -139,11 +142,11 @@ test('the honeypot saves nothing', async () => {
   assert.equal(posts.length, 0)
 })
 
-test('the public lookup returns only the display name', async () => {
-  rows.push({ slug: 'jaylen25', display_name: 'Jaylen Carter', email: 'jay@example.com', phone: '7135550100', status: 'active' })
+test('the public lookup returns only what the page shows, never email or phone', async () => {
+  rows.push({ slug: 'jaylen25', display_name: 'Jaylen Carter', business_name: 'Carter Media', promo_code: 'JAYLEN25', email: 'jay@example.com', phone: '7135550100', status: 'active' })
   const url = new URL('https://thepowergenie.theroyeffect.com/api/assistant?route=partner&slug=jaylen25')
   const response = await handlePartnerLookup(new Request(url), url)
-  assert.deepEqual(await response.json(), { slug: 'jaylen25', displayName: 'Jaylen Carter' })
+  assert.deepEqual(await response.json(), { slug: 'jaylen25', displayName: 'Jaylen Carter', businessName: 'Carter Media', promoCode: 'JAYLEN25' })
   const missing = new URL('https://thepowergenie.theroyeffect.com/api/partner?slug=nobody')
   await assert.rejects(handlePartnerLookup(new Request(missing), missing), (error: Error & { status?: number }) => error.status === 404)
 })

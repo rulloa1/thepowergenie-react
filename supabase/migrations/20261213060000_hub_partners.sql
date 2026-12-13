@@ -12,6 +12,7 @@ create table if not exists public.hub_partners (
   display_name text not null check (char_length(btrim(display_name)) between 1 and 80),
   kind         text not null default 'other'
                  check (kind in ('spokesperson', 'model', 'influencer', 'business', 'other')),
+  business_name text check (business_name is null or char_length(btrim(business_name)) between 1 and 80),
   promo_code   text constraint hub_partners_promo_code_key unique
                  check (promo_code is null or promo_code ~ '^[A-Z0-9-]{2,24}$'),
   email        text not null constraint hub_partners_email_key unique

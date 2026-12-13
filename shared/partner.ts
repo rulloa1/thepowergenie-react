@@ -78,6 +78,7 @@ export function partnerQrUrl(link: string, size = 600): string {
 export type PartnerSignup = {
   displayName: string
   kind: PartnerKind
+  businessName: string | null
   promoCode: string | null
   email: string
   phone: string
@@ -102,6 +103,7 @@ export function parsePartnerSignup(payload: unknown): PartnerSignupResult {
   }
   const kindRaw = text(body.kind, 20)
   const kind: PartnerKind = (PARTNER_KINDS as readonly string[]).includes(kindRaw) ? kindRaw as PartnerKind : 'other'
+  const businessName = text(body.businessName, 80)
   const promoRaw = text(body.promoCode, 40)
   const promoCode = promoRaw ? normalizePromoCode(promoRaw) : ''
   if (promoRaw && (promoCode.length < 2 || !partnerSlug(promoCode))) {
@@ -112,7 +114,7 @@ export function parsePartnerSignup(payload: unknown): PartnerSignupResult {
   const phone = text(body.phone, 40)
   const digits = phone.replace(/\D/g, '')
   if (digits.length < 10 || digits.length > 15) return { ok: false, error: 'Enter a phone number with area code.' }
-  return { ok: true, value: { displayName, kind, promoCode: promoCode || null, email, phone } }
+  return { ok: true, value: { displayName, kind, businessName: businessName || null, promoCode: promoCode || null, email, phone } }
 }
 
 /** The promo code wins when there is one, so a partner can hand out `/p/jaylen25`. */
@@ -124,4 +126,12 @@ export function preferredPartnerSlug(signup: Pick<PartnerSignup, 'displayName' |
 export function partnerSlugCandidates(base: string): string[] {
   const stem = base.slice(0, 37).replace(/-+$/g, '')
   return [base, ...Array.from({ length: 8 }, (_, i) => `${stem}-${i + 2}`)]
+}
+
+/** What a partner page shows about its partner. All of it is on the page for every visitor. */
+export type PartnerPublic = {
+  slug: string
+  displayName: string
+  businessName: string | null
+  promoCode: string | null
 }
