@@ -81,7 +81,18 @@ function UsageBars({ result }: { result: SmtConnectResult }) {
   );
 }
 
-export default function MeterUsagePage() {
+export function MeterUsagePanel({ embedded = false }: { embedded?: boolean }) {
+  const Heading = embedded ? 'h2' : 'h1';
+  const panel = useRef<HTMLDivElement>(null);
+  const [available, setAvailable] = useState<boolean | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(SMT_CONNECT_ROUTE, { cache: 'no-store', signal: controller.signal })
+      .then(async response => response.ok ? (await response.json()).configured === true : false)
+      .then(setAvailable)
+      .catch(() => { if (!controller.signal.aborted) setAvailable(false); });
+    return () => controller.abort();
+  }, []);
   const [esiId, setEsiId] = useState('');
   const [meterNumber, setMeterNumber] = useState('');
   const [email, setEmail] = useState('');
@@ -171,7 +182,7 @@ export default function MeterUsagePage() {
       setMeterNumber('');
       setEmail('');
       setConsent(false);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      panel.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
     } catch {
       setError('We could not send that just now. Please try again.');
     } finally {
@@ -183,32 +194,17 @@ export default function MeterUsagePage() {
   const done = result?.status === 'approved' && result.monthly.length > 0;
 
   return (
-    <div className="book-page min-h-screen bg-gradient-to-b from-[#F8FAFC] via-[#F8FAFC] to-[#F1F5F9] text-[#1A1A2E]">
-      <header className="border-b border-[#E2E8F0] bg-white/90">
-        <div className="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <BrandMark />
-          <a
-            href="tel:+15102417007"
-            className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-1.5 text-[0.88rem] font-bold text-[#1A1A2E] no-underline transition-all hover:border-[#FF6B00] hover:bg-white"
-          >
-            <Phone className="h-4 w-4 text-[#FF6B00]" />
-            <span className="hidden sm:inline">510-241-7007</span>
-            <span className="sm:hidden">Call</span>
-          </a>
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-2xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
+    <div ref={panel} className="scroll-mt-24">
         {token && result && copy ? (
           <>
             <section className="rounded-3xl border border-[#E2E8F0] bg-white p-7 text-center shadow-[0_12px_40px_rgba(10,20,40,0.06)] sm:p-10">
               <span className={`mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl ${done ? 'bg-[#DCFCE7]' : 'bg-[#FFF5EC]'}`}>
                 {done ? <Check className="h-8 w-8 text-[#166534]" strokeWidth={2.5} /> : <Mail className="h-8 w-8 text-[#FF6B00]" />}
               </span>
-              <h1 className="m-0 text-2xl font-extrabold tracking-tight">{copy.title}</h1>
+              <Heading className="m-0 text-2xl font-extrabold tracking-tight">{copy.title}</Heading>
               <p className="mt-4 text-[0.98rem] leading-relaxed text-[#4A5568]">{copy.body}</p>
               {result.meterEnding ? (
-                <p className="mt-2 text-[0.88rem] text-[#64748B]">Meter ending in {result.meterEnding}</p>
+                <p className="mt-2 text-[0.88rem] text-[#64748B]">ESI ID ending in {result.meterEnding}</p>
               ) : null}
               {result.message ? (
                 <div className="mt-4 text-left"><Notice tone="info">{result.message}</Notice></div>
@@ -248,11 +244,13 @@ export default function MeterUsagePage() {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFE0CC] bg-[#FFF5EC] px-3 py-1 text-[0.72rem] font-bold uppercase tracking-wider text-[#FF6B00]">
               <Gauge className="h-3.5 w-3.5" /> Smart Meter Texas
             </span>
-            <h1 className="m-0 mt-3 text-[clamp(1.8rem,4vw,2.5rem)] font-extrabold leading-tight tracking-tight">
+            <Heading className="m-0 mt-3 text-[clamp(1.8rem,4vw,2.5rem)] font-extrabold leading-tight tracking-tight">
               See your last 12 months of electricity use
-            </h1>
+            </Heading>
             <p className="mt-3 text-[1rem] leading-relaxed text-[#4A5568]">
-              Enter the ESI ID and meter number from your electric bill. Smart Meter Texas will email you to approve sharing, and your usage shows up here once you do.
+              {available === null ? 'Checking Smart Meter Texas availability…' : available
+                ? 'Enter the details from your bill, then approve the Smart Meter Texas email. Return to this browser to see your monthly kWh.'
+                : <>Automatic lookup is currently unavailable. You can save a request with Power Genie for later. No approval email will be sent now. To see your usage today, sign in at <a className="font-bold underline" href="https://www.smartmetertexas.com/" target="_blank" rel="noopener noreferrer">Smart Meter Texas</a>.</>}
             </p>
 
             <form
@@ -310,7 +308,7 @@ export default function MeterUsagePage() {
                   required
                 />
                 <p className="mt-1.5 text-[0.8rem] leading-relaxed text-[#64748B]">
-                  Smart Meter Texas sends the approval email here.
+                  Use the address where you want to receive the approval email.
                 </p>
               </div>
 
@@ -326,13 +324,36 @@ export default function MeterUsagePage() {
 
               {error ? <Notice tone="error">{error}</Notice> : null}
 
-              <Button type="submit" variant="accent" disabled={busy}>
+              <Button type="submit" variant="accent" disabled={busy || available === null}>
                 {busy ? <Spinner className="h-4 w-4" /> : null}
-                Send to Smart Meter Texas
+                {available ? 'Send to Smart Meter Texas' : 'Save meter request'}
               </Button>
             </form>
           </>
         )}
+    </div>
+  );
+}
+
+export default function MeterUsagePage() {
+  return (
+    <div className="book-page min-h-screen bg-gradient-to-b from-[#F8FAFC] via-[#F8FAFC] to-[#F1F5F9] text-[#1A1A2E]">
+      <header className="border-b border-[#E2E8F0] bg-white/90">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <BrandMark />
+          <a
+            href="tel:+15102417007"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-1.5 text-[0.88rem] font-bold text-[#1A1A2E] no-underline transition-all hover:border-[#FF6B00] hover:bg-white"
+          >
+            <Phone className="h-4 w-4 text-[#FF6B00]" />
+            <span className="hidden sm:inline">510-241-7007</span>
+            <span className="sm:hidden">Call</span>
+          </a>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-2xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
+        <MeterUsagePanel />
       </main>
     </div>
   );
