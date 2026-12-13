@@ -7,7 +7,7 @@ import {
   summarizeReferrals,
   type PartnerDashboard,
 } from '../shared/partnerPortal'
-import { handlePartnerPortal, openSession, sealSession } from '../server/partnerPortal'
+import { dashboardKey, handlePartnerPortal, openSession, sealSession } from '../server/partnerPortal'
 import { resetRateLimits } from '../server/rate-limit'
 
 const SITE = 'https://thepowergenie.theroyeffect.com'
@@ -75,6 +75,8 @@ let codes: Row[] = []
 let appointments: Row[] = []
 let qualifications: Row[] = []
 let emails: { to: string; subject: string; text: string }[] = []
+let profiles: Row[] = []
+let authUser: Row | null = null
 const realFetch = globalThis.fetch
 
 function matches(row: Row, url: URL): boolean {
@@ -97,9 +99,12 @@ beforeEach(() => {
   process.env.PARTNER_SESSION_SECRET = 'test-secret'
   process.env.RESEND_API_KEY = 're_test'
   process.env.NOTIFY_FROM = 'Power Genie <hello@example.com>'
-  partners = [{ id: 'p1', slug: 'jalen-smith', display_name: 'Jalen Smith', kind: 'spokesperson', business_name: 'Roy Effect Media', promo_code: 'JALEN10', email: 'jalen@royeffect.com', phone: '(555) 234-5678', phone_key: '15552345678', status: 'active' }]
+  profiles = []
+  authUser = null
+  partners = [{ id: '7f9c2b1e-3a4d-4e5f-8a6b-1c2d3e4f5a6b', dashboard_key_version: 1, slug: 'jalen-smith', display_name: 'Jalen Smith', kind: 'spokesperson', business_name: 'Roy Effect Media', promo_code: 'JALEN10', email: 'jalen@royeffect.com', phone: '(555) 234-5678', phone_key: '15552345678', status: 'active' }]
   codes = []
   emails = []
+  delete process.env.TWILIO_ACCOUNT_SID
   appointments = [
     { id: 'a1', customer_name: 'Marcus Vance', starts_at: '2026-12-01T16:00:00Z', status: 'booked', referral_rep: 'jalen-smith' },
     { id: 'a2', customer_name: 'Someone Else', starts_at: '2026-12-02T16:00:00Z', status: 'booked', referral_rep: 'other-rep' },
@@ -113,7 +118,12 @@ beforeEach(() => {
       emails.push({ to: body.to[0], subject: body.subject, text: body.text })
       return Response.json({ id: 'email' })
     }
+    if (url.pathname === '/auth/v1/user') return authUser ? Response.json(authUser) : new Response('{}', { status: 401 })
     const table = url.pathname.replace('/rest/v1/', '')
+    if (table === 'hub_profiles') {
+      const found = profiles.filter(row => matches(row, url))
+      return found.length ? Response.json(found[0]) : new Response('{}', { status: 406 })
+    }
     const store = { hub_partners: partners, hub_partner_login_codes: codes, hub_appointments: appointments, hub_referral_qualifications: qualifications }[table]
     assert.ok(store, `unexpected table ${table}`)
     if (method === 'POST') {
@@ -200,4 +210,45 @@ test('cross-site posts are refused', async () => {
     body: JSON.stringify({ action: 'send', identifier: 'jalen@royeffect.com' }),
   })
   await assert.rejects(handlePartnerPortal(request), (e: Error & { status?: number }) => e.status === 403)
+})
+
+const PID = '7f9c2b1e-3a4d-4e5f-8a6b-1c2d3e4f5a6b'
+
+test('a private dashboard link signs the partner in with no email or SMS provider', async () => {
+  delete process.env.RESEND_API_KEY
+  const status = await handlePartnerPortal(post({ action: 'status' }))
+  assert.deepEqual(await status.json(), { email: false, sms: false })
+  await assert.rejects(handlePartnerPortal(post({ action: 'send', identifier: 'jalen@royeffect.com', channel: 'email' })), (e: Error & { status?: number }) => e.status === 503)
+  assert.equal(codes.length, 0)
+
+  const response = await handlePartnerPortal(post({ action: 'link', key: dashboardKey(PID, 1) }))
+  assert.equal(response.status, 200)
+  const cookie = (response.headers.get('set-cookie') || '').split(';')[0]
+  const dashboard = await handlePartnerPortal(new Request(`${SITE}/api/partner-portal`, { headers: { cookie } }))
+  assert.equal(((await dashboard.json()) as PartnerDashboard).partner.slug, 'jalen-smith')
+})
+
+test('a tampered or retired dashboard link is refused', async () => {
+  const key = dashboardKey(PID, 1)
+  const tampered = key.slice(0, -2) + (key.endsWith('AA') ? 'BB' : 'AA')
+  await assert.rejects(handlePartnerPortal(post({ action: 'link', key: tampered })), (e: Error & { status?: number }) => e.status === 401)
+  await assert.rejects(handlePartnerPortal(post({ action: 'link', key: 'not-a-key' })), (e: Error & { status?: number }) => e.status === 401)
+  partners[0].dashboard_key_version = 2
+  await assert.rejects(handlePartnerPortal(post({ action: 'link', key })), (e: Error & { status?: number }) => e.status === 401)
+  assert.equal((await handlePartnerPortal(post({ action: 'link', key: dashboardKey(PID, 2) }))).status, 200)
+})
+
+test('only a hub owner or admin can copy a partner\'s dashboard link', async () => {
+  const ask = (token?: string) => new Request(`${SITE}/api/partner-portal`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: SITE, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify({ action: 'owner-link', slug: 'jalen-smith' }),
+  })
+  await assert.rejects(handlePartnerPortal(ask()), (e: Error & { status?: number }) => e.status === 401)
+  authUser = { id: '0b3c6a52-6f1e-4c3b-9d2a-5e8f7a6b4c3d' }
+  await assert.rejects(handlePartnerPortal(ask('user-token')), (e: Error & { status?: number }) => e.status === 403)
+  profiles = [{ id: '0b3c6a52-6f1e-4c3b-9d2a-5e8f7a6b4c3d', email: 'horace@example.com', role: 'owner', full_name: 'Horace' }]
+  const response = await handlePartnerPortal(ask('owner-token'))
+  const { url } = await response.json() as { url: string }
+  assert.equal(url, `${SITE}/partners/portal#key=${dashboardKey(PID, 1)}`)
 })

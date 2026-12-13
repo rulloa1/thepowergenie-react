@@ -77,7 +77,7 @@ beforeEach(() => {
       posts.push(row)
       const clash = rows.find(existing => existing.slug === row.slug || existing.email === row.email || (row.promo_code && existing.promo_code === row.promo_code))
       if (clash) return new Response(JSON.stringify({ code: '23505', message: 'duplicate key value violates unique constraint "hub_partners_slug_key"' }), { status: 409 })
-      rows.push({ status: 'active', ...row })
+      rows.push({ status: 'active', id: `p-${rows.length + 1}`, dashboard_key_version: 1, ...row })
       return new Response(null, { status: 201 })
     }
     return Response.json(filterRows(url))
@@ -106,6 +106,7 @@ test('creates a partner and returns the link and QR code', async () => {
   assert.equal(data.partner.link, 'https://thepowergenie.theroyeffect.com/p/jaylen25')
   assert.match(data.partner.qrUrl, /^https:\/\/api\.qrserver\.com\//)
   assert.equal(data.partner.existing, false)
+  assert.match((data.partner as { dashboardUrl?: string }).dashboardUrl || '', /^https:\/\/thepowergenie\.theroyeffect\.com\/partners\/portal#key=p-1\./)
   assert.equal(data.emailed, false)
   assert.equal(posts.length, 1)
   assert.equal(posts[0].promo_code, 'JAYLEN25')
@@ -125,6 +126,7 @@ test('the same email gets its existing link back instead of a second one', async
   const data = await response.json() as { partner: { slug: string; existing: boolean } }
   assert.equal(data.partner.slug, 'jaylen25')
   assert.equal(data.partner.existing, true)
+  assert.equal((data.partner as { dashboardUrl?: string }).dashboardUrl, undefined)
   assert.equal(posts.length, 0)
 })
 
