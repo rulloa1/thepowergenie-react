@@ -1,6 +1,6 @@
 /** Client routes for the public site. Old /node booking URLs redirect to the Referral Hub. */
 
-export type SitePage = 'privacy' | 'terms' | 'book' | 'bill' | 'dashboard' | 'homeowner' | 'room' | 'marketing';
+export type SitePage = 'privacy' | 'terms' | 'book' | 'bill' | 'usage' | 'dashboard' | 'homeowner' | 'room' | 'marketing';
 
 /** Brand family pages rendered by the marketing app. Gas Genie is reachable; its service stays marked coming soon. */
 export const BRAND_PAGES = ['brands', 'celebrity-solar', 'hip-hop-solar', 'gas-genie'] as const;
@@ -143,6 +143,7 @@ export function sitePage(path: string): SitePage {
   if (path === '/terms') return 'terms';
   if (path === '/book') return 'book';
   if (path === '/bill') return 'bill';
+  if (path === '/usage') return 'usage';
   if (isHubPath(path)) return 'dashboard';
   if (isRoomPath(path)) return 'room';
   if (path === '/homeowner' || path === '/portal' || path === '/referrals') return 'homeowner';
@@ -154,7 +155,7 @@ export function sitePage(path: string): SitePage {
  * the bubble stays off /dashboard, including the signed-in dashboard and its sign-in screen.
  */
 export function showMarketingAssistant(page: SitePage): boolean {
-  return page !== 'dashboard' && page !== 'room' && page !== 'bill';
+  return page !== 'dashboard' && page !== 'room' && page !== 'bill' && page !== 'usage';
 }
 
 /** Accent for the chat bubble. The journey, booking, legal, and portal pages use Power Genie orange. */
