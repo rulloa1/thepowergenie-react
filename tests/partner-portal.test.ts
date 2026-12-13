@@ -4,7 +4,7 @@ import {
   isPartnerPortalPath,
   maskCustomerName,
   parsePartnerIdentifier,
-  summarizeReferrals,
+  referralList,
   type PartnerDashboard,
 } from '../shared/partnerPortal'
 import { dashboardKey, handlePartnerPortal, openSession, sealSession } from '../server/partnerPortal'
@@ -37,20 +37,18 @@ test('partners only ever see a first name and last initial', () => {
   assert.equal(maskCustomerName(''), 'Homeowner')
 })
 
-test('summarizes bookings into consults, the week ahead, qualified homes and credit', () => {
+test('lists bookings newest first with their status', () => {
   const day = 24 * 60 * 60 * 1000
   const rows = [
     { id: 'a', customer_name: 'Marcus Vance', starts_at: new Date(NOW - 10 * day).toISOString(), status: 'booked' },
     { id: 'b', customer_name: 'Elena Rostova', starts_at: new Date(NOW + 2 * day).toISOString(), status: 'booked' },
-    { id: 'c', customer_name: 'Devon Brooks', starts_at: new Date(NOW + 20 * day).toISOString(), status: 'booked' },
+    { id: 'c', customer_name: 'Devon Brooks', starts_at: new Date(NOW - 3 * day).toISOString(), status: 'booked' },
     { id: 'd', customer_name: 'Priya Nair', starts_at: new Date(NOW - 1 * day).toISOString(), status: 'cancelled' },
   ]
-  const { stats, referrals } = summarizeReferrals(rows, [{ appointment_id: 'a', rep_credit_cents: 50000 }], NOW)
-  assert.deepEqual(stats, { consults: 3, upcomingThisWeek: 1, qualifiedHomes: 1, creditsCents: 50000 })
-  assert.deepEqual(referrals.map(r => [r.id, r.status, r.homeowner]), [
-    ['c', 'upcoming', 'Devon B.'],
+  assert.deepEqual(referralList(rows, new Set(['a']), NOW).map(r => [r.id, r.status, r.homeowner]), [
     ['b', 'upcoming', 'Elena R.'],
     ['d', 'cancelled', 'Priya N.'],
+    ['c', 'consulted', 'Devon B.'],
     ['a', 'qualified', 'Marcus V.'],
   ])
 })
@@ -75,9 +73,39 @@ let codes: Row[] = []
 let appointments: Row[] = []
 let qualifications: Row[] = []
 let emails: { to: string; subject: string; text: string }[] = []
+let texts: { to: string; body: string }[] = []
 let profiles: Row[] = []
 let authUser: Row | null = null
 const realFetch = globalThis.fetch
+const A1 = '11111111-1111-4111-8111-111111111111'
+const A2 = '22222222-2222-4222-8222-222222222222'
+
+/** Same rules as the SQL functions in the migration. */
+function fakeRpc(name: string, args: Row): unknown {
+  if (name === 'partner_claim_login_code') {
+    const now = new Date().toISOString()
+    const live = codes
+      .filter(c => c.partner_id === args.p_partner && c.used_at == null && String(c.expires_at) > now)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0]
+    if (!live || Number(live.attempts) >= 5) return false
+    if (live.code_hash === args.p_hash) { live.used_at = now; return true }
+    live.attempts = Number(live.attempts) + 1
+    return false
+  }
+  if (name === 'partner_portal_stats') {
+    const slug = String(args.p_slug).toLowerCase()
+    const mine = appointments.filter(a => String(a.referral_rep).toLowerCase() === slug && a.status !== 'cancelled')
+    const q = qualifications.filter(x => String(x.rep).toLowerCase() === slug)
+    const now = Date.now()
+    return [{
+      consults: mine.length,
+      upcoming_week: mine.filter(a => { const t = Date.parse(String(a.starts_at)); return t > now && t <= now + 7 * 864e5 }).length,
+      qualified_homes: q.length,
+      credits_cents: q.reduce((sum, x) => sum + Number(x.rep_credit_cents), 0),
+    }]
+  }
+  throw new Error(`unexpected rpc ${name}`)
+}
 
 function matches(row: Row, url: URL): boolean {
   for (const [key, value] of url.searchParams) {
@@ -87,6 +115,7 @@ function matches(row: Row, url: URL): boolean {
     if (value.startsWith('ilike.') && field.toLowerCase() !== value.slice(6).toLowerCase()) return false
     if (value === 'is.null' && row[key] != null) return false
     if (value.startsWith('gt.') && !(field > value.slice(3))) return false
+    if (value.startsWith('in.(') && !value.slice(4, -1).split(',').includes(field)) return false
   }
   return true
 }
@@ -106,10 +135,11 @@ beforeEach(() => {
   emails = []
   delete process.env.TWILIO_ACCOUNT_SID
   appointments = [
-    { id: 'a1', customer_name: 'Marcus Vance', starts_at: '2026-12-01T16:00:00Z', status: 'booked', referral_rep: 'jalen-smith' },
-    { id: 'a2', customer_name: 'Someone Else', starts_at: '2026-12-02T16:00:00Z', status: 'booked', referral_rep: 'other-rep' },
+    { id: A1, customer_name: 'Marcus Vance', starts_at: '2026-12-01T16:00:00Z', status: 'booked', referral_rep: 'jalen-smith' },
+    { id: A2, customer_name: 'Someone Else', starts_at: '2026-12-02T16:00:00Z', status: 'booked', referral_rep: 'other-rep' },
   ]
-  qualifications = [{ appointment_id: 'a1', rep_credit_cents: 50000, rep: 'jalen-smith' }]
+  qualifications = [{ appointment_id: A1, rep_credit_cents: 50000, rep: 'jalen-smith' }]
+  texts = []
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
     const method = init?.method || 'GET'
@@ -117,6 +147,14 @@ beforeEach(() => {
       const body = JSON.parse(String(init?.body)) as { to: string[]; subject: string; text: string }
       emails.push({ to: body.to[0], subject: body.subject, text: body.text })
       return Response.json({ id: 'email' })
+    }
+    if (url.hostname === 'api.twilio.com') {
+      const form = new URLSearchParams(String(init?.body))
+      texts.push({ to: form.get('To') || '', body: form.get('Body') || '' })
+      return Response.json({ sid: 'SM1' }, { status: 201 })
+    }
+    if (url.pathname.startsWith('/rest/v1/rpc/')) {
+      return Response.json(fakeRpc(url.pathname.slice('/rest/v1/rpc/'.length), JSON.parse(String(init?.body))))
     }
     if (url.pathname === '/auth/v1/user') return authUser ? Response.json(authUser) : new Response('{}', { status: 401 })
     const table = url.pathname.replace('/rest/v1/', '')
@@ -251,4 +289,26 @@ test('only a hub owner or admin can copy a partner\'s dashboard link', async () 
   const response = await handlePartnerPortal(ask('owner-token'))
   const { url } = await response.json() as { url: string }
   assert.equal(url, `${SITE}/partners/portal#key=${dashboardKey(PID, 1)}`)
+})
+
+test('texted codes go to a full international number, whatever format the partner typed', async () => {
+  process.env.TWILIO_ACCOUNT_SID = 'AC1'
+  process.env.TWILIO_AUTH_TOKEN = 'token'
+  process.env.TWILIO_FROM = '+15550000000'
+  partners[0].phone = '15552345678'
+  await handlePartnerPortal(post({ action: 'send', identifier: 'jalen@royeffect.com', channel: 'sms' }))
+  assert.equal(texts.length, 1)
+  assert.equal(texts[0].to, '+15552345678')
+  delete process.env.TWILIO_ACCOUNT_SID
+})
+
+test('a used-up code stays used, and five wrong guesses lock it', async () => {
+  await handlePartnerPortal(post({ action: 'send', identifier: 'jalen@royeffect.com', channel: 'email' }))
+  const code = emails[0].subject.slice(0, 6)
+  const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, '0')
+  for (let i = 0; i < 5; i++) {
+    await assert.rejects(handlePartnerPortal(post({ action: 'verify', identifier: 'jalen@royeffect.com', code: wrong })), (e: Error & { status?: number }) => e.status === 401)
+  }
+  // The right code no longer works after five misses.
+  await assert.rejects(handlePartnerPortal(post({ action: 'verify', identifier: 'jalen@royeffect.com', code })), (e: Error & { status?: number }) => e.status === 401)
 })
