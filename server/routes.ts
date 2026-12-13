@@ -1,3 +1,4 @@
+import { readSmtConfig } from './smt/config.js'
 import { randomUUID } from 'node:crypto'
 import { handleVideoStudio } from './video-studio.js'
 import type { UIMessage } from 'ai'
@@ -294,6 +295,9 @@ export async function handleApi(request: Request): Promise<Response> {
     if (pathname === '/api/workflow') return await handleWorkflow(request, url)
     if (pathname === '/api/conference') return await handleConference(request, url)
     if (pathname === '/api/smt') return await handleSmtLookup(request, url)
+    if (pathname === '/api/smt-connect' && request.method === 'GET') {
+      return json({ configured: Boolean(readSmtConfig()) })
+    }
     if (pathname === '/api/smt-connect' && request.method === 'POST') return await handleSmtConnect(request)
     if (pathname === '/api/smt-connect-status' && request.method === 'POST') return await handleSmtConnectStatus(request)
     if (pathname === '/api/proposal' && (request.method === 'GET' || request.method === 'POST')) return await handleProposalPage(request, url)
