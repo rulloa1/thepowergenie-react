@@ -59,7 +59,7 @@ export default function BookingPage({ embedded = false }: { embedded?: boolean }
     trackInfoPageVisit('/book Consultation & Light Bill Intake');
   }, []);
 
-  const referral = readBookingReferral(new URLSearchParams(window.location.search));
+  const referral = readBookingReferral(new URLSearchParams(window.location.search), window.location.pathname);
   const noteHeader = supportsReferralFields ? '' : referralNoteHeader(referral.rep, referral.state);
 
   const load = useCallback(async () => {

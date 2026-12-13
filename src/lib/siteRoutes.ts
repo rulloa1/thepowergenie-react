@@ -1,5 +1,7 @@
 /** Client routes for the public site. Old /node booking URLs redirect to the Referral Hub. */
 
+import { isPartnerSignupPath, partnerSlugFromPath } from '../../shared/partner';
+
 export type SitePage = 'privacy' | 'terms' | 'book' | 'bill' | 'usage' | 'dashboard' | 'homeowner' | 'room' | 'marketing';
 
 /** Brand family pages rendered by the marketing app. Gas Genie is reachable; its service stays marked coming soon. */
@@ -172,6 +174,8 @@ export function showRouterLegalFooter(path: string): boolean {
   const normalized = normalizePath(path);
   if (normalized === '/') return false;
   if (brandPageFromPath(normalized)) return false;
+  // Partner pages are the homepage layout, which renders its own footer.
+  if (isPartnerSignupPath(normalized) || partnerSlugFromPath(normalized)) return false;
   if (isRoomPath(normalized)) return false;
   // /bill is a bare intake link; it carries its own two-line legal footer.
   if (normalized === '/bill') return false;

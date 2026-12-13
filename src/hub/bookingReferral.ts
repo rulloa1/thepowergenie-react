@@ -1,7 +1,14 @@
+import { partnerSlugFromPath } from '../../shared/partner';
+
 const prefix = '[Power Genie referral] ';
 
-export function readBookingReferral(params: URLSearchParams) {
-  const rep = (params.get('ref') || '').replace(/[^a-zA-Z0-9 _.-]/g, '').trim().slice(0, 64);
+/**
+ * `?ref=NAME&state=TX`, or a partner page `/p/<slug>` (the slug is the ref).
+ * An explicit `?ref=` wins over the partner path.
+ */
+export function readBookingReferral(params: URLSearchParams, pathname = '') {
+  const fromQuery = (params.get('ref') || '').replace(/[^a-zA-Z0-9 _.-]/g, '').trim().slice(0, 64);
+  const rep = fromQuery || partnerSlugFromPath(pathname) || '';
   const state = (params.get('state') || '').trim().toUpperCase();
   return { rep, state: /^[A-Z]{2}$/.test(state) ? state : '' };
 }
