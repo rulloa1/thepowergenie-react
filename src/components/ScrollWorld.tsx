@@ -159,6 +159,8 @@ interface ScrollWorldProps {
   hasFollowingContent?: boolean;
   onQuoteClick?: () => void;
   onNavigateBrands?: () => void;
+  /** Partner pages: "<name> presents the PowerGenie Experience" above the first scene's copy. */
+  presenter?: { name: string; line: string; cta?: { label: string; href: string } };
 }
 
 const navLinkClass = 'sw-nav__item whitespace-nowrap font-inherit text-[0.82rem] no-underline border-0 bg-transparent cursor-pointer px-3.5 py-1.5 rounded-full transition-all duration-200 text-[var(--sw-ink-soft)] hover:text-[var(--sw-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent)]';
@@ -174,7 +176,7 @@ function followBrands(
   if (details) details.open = false;
 }
 
-export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra, hasFollowingContent = false, onQuoteClick, onNavigateBrands }: ScrollWorldProps) {
+export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra, hasFollowingContent = false, onQuoteClick, onNavigateBrands, presenter }: ScrollWorldProps) {
   // Text only: the effects keep reading config.sections, so a language switch never reloads clips.
   const shown = useMemo(
     () => config.sections.map((section) => ({ ...section, ...(text?.[section.id] ?? {}) })),
@@ -1014,6 +1016,21 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
             )}
             style={{ '--sw-accent': s.accent || '', '--sw-accent-ink': accentInk(s.accent) } as React.CSSProperties}
           >
+            {i === 0 && presenter && (
+              <div className="sw-presenter mb-4 max-md:mb-2.5 pointer-events-auto" data-testid="partner-presenter">
+                <p className="m-0 font-[family:var(--sw-font-display)] font-bold text-[clamp(1.35rem,2.8vw,2.1rem)] leading-[1.05] tracking-tight text-[var(--sw-accent-ink)] break-words drop-shadow-[0_2px_16px_color-mix(in_srgb,var(--sw-bg)_80%,transparent)]">
+                  {presenter.name}
+                </p>
+                <p className="m-0 mt-1 font-[family:var(--sw-font-display)] font-semibold text-[0.78rem] tracking-[0.16em] uppercase text-[var(--sw-ink-soft)]">
+                  {presenter.line}
+                </p>
+                {presenter.cta && (
+                  <a href={presenter.cta.href} className="inline-flex mt-2 text-[0.85rem] font-semibold text-[var(--sw-accent-ink)] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent)] rounded">
+                    {presenter.cta.label}
+                  </a>
+                )}
+              </div>
+            )}
             <p className={cn("sw-copy__step max-md:hidden flex items-center gap-1 font-mono text-[0.74rem] tracking-[0.12em] text-[var(--sw-ink-soft)]", s.id === 'home' ? "mb-1" : "mb-4")}>
               <span>{pad(i + 1)}</span>
               <span aria-hidden="true">/</span>

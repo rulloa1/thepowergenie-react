@@ -25,6 +25,7 @@ import { handleTeslaLive, handleTeslaHistory } from './tesla.js'
 import { handleSequenceStatus, handleSequenceStart, handleSequencePause, handleSequenceResume, handleUnsubscribe } from './sequence.js'
 import { handleSmtLookup } from './smt/lookup.js'
 import { handleSmtConnect, handleSmtConnectStatus } from './smt/connect.js'
+import { handlePartnerLookup, handlePartnerSignup } from './partner.js'
 
 const TEN_MINUTES = 10 * 60 * 1000
 
@@ -242,14 +243,14 @@ export async function handleInvite(request: Request): Promise<Response> {
 
 
 /** One function serves every assistant route. The widget calls /api/assistant?route=. */
-const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-connect', 'smt-connect-status', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume'])
+const ASSISTANT_ROUTES = new Set(['chat', 'uploads', 'bill', 'bill-intake', 'lead', 'slots', 'extract', 'hub-bill', 'visit', 'invite', 'workflow', 'proposal', 'conference', 'smt', 'smt-connect', 'smt-connect-status', 'hub-access', 'video-studio', 'tesla/live', 'tesla/history', 'sequence', 'sequence/start', 'sequence/pause', 'sequence/resume', 'partner'])
 
 function assistantRoute(url: URL): string {
   if (url.pathname === '/api/assistant') {
     const route = url.searchParams.get('route') || ''
     if (ASSISTANT_ROUTES.has(route)) return `/api/${route}`
   }
-  const nested = url.pathname.match(/^\/api\/assistant\/(chat|uploads|bill|lead|slots|visit|invite)$/)
+  const nested = url.pathname.match(/^\/api\/assistant\/(chat|uploads|bill|lead|slots|visit|invite|partner)$/)
   if (nested) return `/api/${nested[1]}`
   return url.pathname
 }
@@ -292,6 +293,8 @@ export async function handleApi(request: Request): Promise<Response> {
     if (pathname === '/api/hub-bill' && request.method === 'POST') return await handleHubBill(request)
     if (pathname === '/api/visit' && request.method === 'POST') return await handleVisit(request)
     if (pathname === '/api/invite' && request.method === 'POST') return await handleInvite(request)
+    if (pathname === '/api/partner' && request.method === 'POST') return await handlePartnerSignup(request)
+    if (pathname === '/api/partner' && request.method === 'GET') return await handlePartnerLookup(request, url)
     if (pathname === '/api/workflow') return await handleWorkflow(request, url)
     if (pathname === '/api/conference') return await handleConference(request, url)
     if (pathname === '/api/smt') return await handleSmtLookup(request, url)
