@@ -36,8 +36,8 @@ export async function notifyNewLead(alert: NewLead): Promise<void> {
   )
 }
 
-/** Send custom email via Resend. `html` is optional; Resend sends text when it is missing. */
-export async function sendCustomEmail(to: string, subject: string, text: string, html?: string): Promise<boolean> {
+/** Send custom email via Resend */
+export async function sendCustomEmail(to: string, subject: string, text: string): Promise<boolean> {
   const env = notifyEnv()
   const key = env.resendApiKey?.trim()
   const from = env.notifyFrom?.trim()
@@ -54,7 +54,6 @@ export async function sendCustomEmail(to: string, subject: string, text: string,
         to: [to.trim()],
         subject,
         text,
-        ...(html ? { html } : {}),
       }),
       signal: AbortSignal.timeout(12_000),
     })

@@ -159,9 +159,24 @@ interface ScrollWorldProps {
   hasFollowingContent?: boolean;
   onQuoteClick?: () => void;
   onNavigateBrands?: () => void;
-  /** Partner line shown above the top bar: "<Name> presents the PowerGenie Experience". */
-  partnerBanner?: React.ReactNode;
+  /** Partner pages: "<name> presents the PowerGenie Experience" above the first scene's copy. */
+  presenter?: Presenter;
 }
+
+export type Presenter = {
+  name: string;
+  line: string;
+  /** Small line above the name, such as "A personal invitation". */
+  eyebrow?: string;
+  /** Business name or promo code, shown under the line. */
+  detail?: string;
+  cta?: { label: string; href: string };
+  /** A fixed band over the top bar, so the name stays on screen through the whole scroll. */
+  ribbon?: boolean;
+};
+
+/** Height of the presenter band; the top bar sits right under it. */
+const RIBBON_HEIGHT = 34;
 
 const navLinkClass = 'sw-nav__item whitespace-nowrap font-inherit text-[0.82rem] no-underline border-0 bg-transparent cursor-pointer px-3.5 py-1.5 rounded-full transition-all duration-200 text-[var(--sw-ink-soft)] hover:text-[var(--sw-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent)]';
 
@@ -176,7 +191,7 @@ function followBrands(
   if (details) details.open = false;
 }
 
-export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra, hasFollowingContent = false, onQuoteClick, onNavigateBrands, partnerBanner }: ScrollWorldProps) {
+export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra, hasFollowingContent = false, onQuoteClick, onNavigateBrands, presenter }: ScrollWorldProps) {
   // Text only: the effects keep reading config.sections, so a language switch never reloads clips.
   const shown = useMemo(
     () => config.sections.map((section) => ({ ...section, ...(text?.[section.id] ?? {}) })),
@@ -862,14 +877,23 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
         '--sw-accent-ink': accentInk(activeAccent),
       } as React.CSSProperties}
     >
-      {partnerBanner && (
-        <div className="sw-partner-banner fixed top-0 left-0 right-0 z-[55] flex h-9 items-center justify-center bg-[#1A1A2E] text-white">
-          {partnerBanner}
+      {presenter?.ribbon && (
+        <div
+          className="sw-ribbon fixed top-0 left-0 right-0 z-[51] flex items-center justify-center gap-2 overflow-hidden px-4 bg-[#0B1620] text-white/85 text-[0.8rem] max-sm:text-[0.74rem] font-semibold tracking-[0.02em] shadow-[0_1px_0_rgba(255,138,43,0.35)]"
+          style={{ height: RIBBON_HEIGHT }}
+          data-testid="partner-ribbon"
+        >
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_140%_at_50%_0%,rgba(255,107,0,0.28),transparent_70%)]" />
+          <span aria-hidden="true" className="relative text-[#FFB066]">✦</span>
+          <p className="relative m-0 min-w-0 truncate">
+            <span className="font-bold text-transparent bg-clip-text bg-[linear-gradient(90deg,#FFB066,#FF6B00)]">{presenter.name}</span>{' '}
+            <span>{presenter.line}</span>
+          </p>
+          <span aria-hidden="true" className="relative text-[#FFB066] max-sm:hidden">✦</span>
         </div>
       )}
-
       {/* Top Bar */}
-      <div className={cn("sw-topbar fixed bg-[color-mix(in_srgb,var(--sw-bg)_78%,transparent)] backdrop-blur-md border-b border-[color-mix(in_srgb,var(--sw-ink)_8%,transparent)] left-0 right-0 z-50 flex items-center justify-between gap-4 p-[clamp(10px,1.6vw,18px)_clamp(18px,5vw,64px)]", partnerBanner ? 'top-9' : 'top-0')}>
+      <div style={presenter?.ribbon ? { top: RIBBON_HEIGHT } : undefined} className="sw-topbar fixed bg-[color-mix(in_srgb,var(--sw-bg)_78%,transparent)] backdrop-blur-md border-b border-[color-mix(in_srgb,var(--sw-ink)_8%,transparent)] top-0 left-0 right-0 z-50 flex items-center justify-between gap-4 p-[clamp(10px,1.6vw,18px)_clamp(18px,5vw,64px)]">
         {config.brand && (
           <button onClick={() => jumpTo(0)} className="sw-brand shrink-0 flex items-center gap-[10px] no-underline text-[var(--sw-ink)] bg-transparent border-0 p-0 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sw-accent)] rounded-xl" aria-label={`${config.brand.name} home`}>
             {config.brand.logo ? (
@@ -969,7 +993,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
       </div>
 
       {/* Scrollbar */}
-      <div className={cn("sw-scrollbar fixed left-0 right-0 h-[3px] z-60 bg-[color-mix(in_srgb,var(--sw-accent)_14%,transparent)]", partnerBanner ? 'top-9' : 'top-0')}>
+      <div className="sw-scrollbar fixed top-0 left-0 right-0 h-[3px] z-60 bg-[color-mix(in_srgb,var(--sw-accent)_14%,transparent)]">
         <span ref={scrollbarFillRef} className="block h-full w-full origin-left scale-x-0 bg-[var(--sw-accent)]" />
       </div>
 
@@ -1016,14 +1040,44 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
             aria-label={s.label || s.title}
             className={cn(
               "sw-copy absolute left-[clamp(18px,5vw,64px)] opacity-0 will-change-[opacity,transform] md:block flex flex-col items-start max-md:right-[clamp(18px,5vw,64px)] max-md:top-auto max-md:bottom-[calc(clamp(32px,8dvh,70px)+env(safe-area-inset-bottom))] max-md:w-auto max-md:max-w-[560px]",
-              // The partner line sits above the bar; keep the first headline clear of it.
-              partnerBanner && 'md:pt-9',
               s.id === 'home'
                 ? "top-[max(104px,calc(50%-210px))] w-[min(48vw,520px)] max-lg:w-[min(54vw,500px)]"
                 : "top-[max(112px,calc(50%-230px))] w-[min(42vw,460px)]"
             )}
             style={{ '--sw-accent': s.accent || '', '--sw-accent-ink': accentInk(s.accent) } as React.CSSProperties}
           >
+            {i === 0 && presenter && (
+              <div className="sw-presenter relative mb-5 max-md:mb-3 pointer-events-auto" data-testid="partner-presenter">
+                {presenter.eyebrow && (
+                  <p className="m-0 mb-2 inline-flex items-center gap-2 rounded-full border border-[#FF6B00]/30 bg-[color-mix(in_srgb,#fff_70%,transparent)] px-3 py-1 font-[family:var(--sw-font-display)] text-[0.7rem] font-bold uppercase tracking-[0.16em] text-[#A84300] backdrop-blur-sm max-md:hidden">
+                    <span aria-hidden="true">✦</span>
+                    {presenter.eyebrow}
+                  </p>
+                )}
+                <p
+                  className={cn(
+                    'sw-presenter__name m-0 font-[family:var(--sw-font-display)] font-extrabold leading-[0.98] tracking-[-0.02em] break-words text-[#C24E00] supports-[background-clip:text]:text-transparent bg-clip-text bg-[linear-gradient(100deg,#FF6B00_0%,#FF9A3C_45%,#C24E00_100%)] [filter:drop-shadow(0_6px_22px_rgba(255,107,0,0.22))]',
+                    presenter.name.length > 22
+                      ? 'text-[clamp(1.7rem,3.4vw,2.6rem)] max-md:text-[1.5rem]'
+                      : 'text-[clamp(2.3rem,4.8vw,3.7rem)] max-md:text-[1.9rem]',
+                  )}
+                >
+                  {presenter.name}
+                </p>
+                <p className="m-0 mt-2 flex items-center gap-3 font-[family:var(--sw-font-display)] font-semibold text-[0.82rem] tracking-[0.18em] uppercase text-[var(--sw-ink)] max-md:text-[0.7rem] max-md:mt-1.5">
+                  <span aria-hidden="true" className="h-px w-8 bg-[linear-gradient(90deg,#FF6B00,transparent)] max-md:w-5" />
+                  {presenter.line}
+                </p>
+                {presenter.detail && (
+                  <p className="m-0 mt-2 text-[0.88rem] font-semibold text-[var(--sw-ink-soft)] max-md:text-[0.8rem]">{presenter.detail}</p>
+                )}
+                {presenter.cta && (
+                  <a href={presenter.cta.href} className="mt-3.5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1A1A2E] px-5 text-[0.9rem] font-bold text-white no-underline shadow-[0_10px_24px_rgba(26,26,46,0.25)] transition hover:-translate-y-0.5 hover:bg-[#262642] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] focus-visible:ring-offset-2 max-md:min-h-10 max-md:text-[0.82rem]">
+                    {presenter.cta.label}
+                  </a>
+                )}
+              </div>
+            )}
             <p className={cn("sw-copy__step max-md:hidden flex items-center gap-1 font-mono text-[0.74rem] tracking-[0.12em] text-[var(--sw-ink-soft)]", s.id === 'home' ? "mb-1" : "mb-4")}>
               <span>{pad(i + 1)}</span>
               <span aria-hidden="true">/</span>
