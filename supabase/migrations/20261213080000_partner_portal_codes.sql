@@ -37,3 +37,10 @@ alter table public.hub_partners
     end
   ) stored;
 create index if not exists hub_partners_phone_key_idx on public.hub_partners (phone_key);
+
+-- Private dashboard links (/partners/portal#key=...) work with no email or SMS provider.
+-- The key is an HMAC of the partner id and this version, computed by the website server;
+-- nothing secret is stored. Bump the version to cancel a partner's old link.
+alter table public.hub_partners
+  add column if not exists dashboard_key_version smallint not null default 1
+    check (dashboard_key_version between 1 and 32000);

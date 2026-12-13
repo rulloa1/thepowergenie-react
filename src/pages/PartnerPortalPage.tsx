@@ -28,6 +28,35 @@ const field = 'w-full min-h-12 rounded-xl border border-[#1A1A2E]/14 bg-white pl
 const primary = 'inline-flex w-full min-h-12 items-center justify-center gap-2 rounded-full bg-[#B54A00] px-6 font-semibold text-white transition hover:bg-[#9A3F00] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] focus-visible:ring-offset-2';
 const quiet = 'inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[#1A1A2E]/12 bg-white px-4 text-[0.88rem] font-semibold text-[#1A1A2E] transition hover:border-[#C24E00]/40 hover:bg-[#FFF8F2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00]';
 
+/**
+ * Photo backdrops from the homepage's own stills (public/assets-v2/stills), phone-sized under 700px.
+ * Sign-in sits on the sunset home; the dashboard has the sun in its banner over a faded daytime install.
+ */
+const STILLS = '/assets-v2/stills';
+const BACKDROPS = `
+.pg-scene-signin{background:
+  linear-gradient(90deg,rgba(11,25,44,.94) 0%,rgba(11,25,44,.78) 42%,rgba(11,25,44,.30) 100%),
+  url(${STILLS}/06-cta.webp) center/cover no-repeat fixed,#0B192C}
+.pg-scene-dashboard{background:
+  linear-gradient(180deg,rgba(247,245,241,.15) 0,rgba(247,245,241,.6) 260px,rgba(247,245,241,.94) 440px,#F7F5F1 580px),
+  url(${STILLS}/02-roof.webp) center 35%/cover no-repeat,#F7F5F1;background-size:100% auto,cover;background-attachment:scroll}
+.pg-hero{background:
+  linear-gradient(90deg,#0B192C 28%,rgba(11,25,44,.6) 58%,rgba(11,25,44,.05) 100%),
+  url(${STILLS}/01-sun.webp) right -60px top -40px/auto 330% no-repeat,#0B192C}
+@media (max-width:700px){
+  .pg-scene-signin{background:
+    linear-gradient(180deg,rgba(11,25,44,.90) 0%,rgba(11,25,44,.80) 55%,rgba(11,25,44,.92) 100%),
+    url(${STILLS}/06-cta-m.webp) center/cover no-repeat,#0B192C}
+  .pg-scene-dashboard{background:
+    linear-gradient(180deg,rgba(247,245,241,.80) 0,rgba(247,245,241,.95) 220px,#F7F5F1 420px),
+    url(${STILLS}/02-roof-m.webp) center top/180% auto no-repeat,#F7F5F1}
+  .pg-hero{background:
+    linear-gradient(180deg,rgba(11,25,44,.55) 0%,#0B192C 75%),
+    url(${STILLS}/01-sun-m.webp) center 20%/cover no-repeat,#0B192C}
+}
+@media (prefers-reduced-motion:reduce){.pg-scene-signin{background-attachment:scroll}}
+`;
+
 type State =
   | { phase: 'loading' }
   | { phase: 'signed-out' }
@@ -72,7 +101,19 @@ const STATUS_STYLE: Record<ReferralStatus, string> = {
 /* ------------------------------------------------------------------ sign in */
 
 function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
+  const [channels, setChannels] = useState<{ email: boolean; sms: boolean } | null>(null);
   const [channel, setChannel] = useState<'email' | 'sms'>('email');
+
+  useEffect(() => {
+    fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'status' }) })
+      .then(response => response.json())
+      .then((data: { email?: boolean; sms?: boolean }) => {
+        const next = { email: data.email === true, sms: data.sms === true };
+        setChannels(next);
+        if (!next.email && next.sms) setChannel('sms');
+      })
+      .catch(() => setChannels({ email: false, sms: false }));
+  }, []);
   const [identifier, setIdentifier] = useState('');
   const [sent, setSent] = useState<string | null>(null);
   const [code, setCode] = useState('');
@@ -119,14 +160,14 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFB77C] bg-[#FFEDE2] px-3 py-1 text-[0.7rem] font-bold uppercase tracking-[0.12em] text-[#6D3900]">
           <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Partner portal
         </span>
-        <h1 className="m-0 text-[clamp(2rem,4vw,2.75rem)] font-extrabold leading-[1.05] tracking-[-0.02em] text-[#1A1A2E]">
+        <h1 className="m-0 text-[clamp(2rem,4vw,2.75rem)] font-extrabold leading-[1.05] tracking-[-0.02em] text-white [text-shadow:0_2px_24px_rgba(0,0,0,0.35)]">
           Sign in to your partner dashboard.
         </h1>
-        <p className="m-0 max-w-md text-[1.02rem] text-[#4B5563]">
-          See how your <code className="rounded-md border border-[#1A1A2E]/12 bg-white px-1.5 py-0.5 font-mono text-[0.85em]">/p/your-handle</code> link
+        <p className="m-0 max-w-md text-[1.02rem] text-white/85">
+          See how your <code className="rounded-md border border-white/25 bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em] text-white">/p/your-handle</code> link
           is doing, follow the consults booked from it, and grab your QR code.
         </p>
-        <div className={`w-full max-w-md rounded-[20px] p-5 ${navy}`}>
+        <div className="w-full max-w-md rounded-[20px] border border-white/15 bg-[#0B192C]/55 p-5 text-white backdrop-blur-md">
           <p className="m-0 mb-3 text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[#FFB77C]">What's inside</p>
           <ul className="m-0 grid list-none gap-2.5 p-0 text-[0.92rem] text-white/90">
             <li className="flex items-center gap-2.5"><CalendarCheck className="h-4 w-4 text-[#FFB77C]" aria-hidden="true" /> Every consult booked from your page</li>
@@ -136,16 +177,25 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
         </div>
       </section>
 
-      <section className={`${card} p-6 sm:p-8`}>
+      <section className={`${card} p-6 shadow-[0_30px_80px_rgba(0,0,0,0.35)] sm:p-8`}>
         <h2 className="m-0 text-[1.5rem] font-bold text-[#1A1A2E]">Welcome back</h2>
-        <p className="m-0 mt-1 text-[0.9rem] text-[#4B5563]">We send a one-time code to the email or phone you used to create your page.</p>
+        <p className="m-0 mt-1 text-[0.9rem] text-[#4B5563]">Sign in with your private dashboard link, or a one-time code sent to the email or phone you used for your page.</p>
 
-        <div role="tablist" aria-label="How to get your code" className="mt-5 flex gap-1 rounded-full bg-[#EFEEEB] p-1">
-          {tab('email', 'Email me a code')}
-          {tab('sms', 'Text me a code')}
-        </div>
+        {channels && !channels.email && !channels.sms ? (
+          <div className="mt-5 grid gap-3 rounded-2xl border border-[#FFB77C] bg-[#FFF8F2] p-4 text-[0.92rem] text-[#6D3900]" data-testid="portal-link-only">
+            <p className="m-0 flex items-center gap-2 font-bold"><Link2 className="h-4 w-4" aria-hidden="true" /> Use your private dashboard link</p>
+            <p className="m-0 leading-relaxed">You got it on the screen where you created your page. Open it on this device and you're in for 30 days.</p>
+            <p className="m-0 leading-relaxed">Lost it? Ask your Power Genie contact to send it again.</p>
+          </div>
+        ) : (<>
+        {channels?.email && channels?.sms && (
+          <div role="tablist" aria-label="How to get your code" className="mt-5 flex gap-1 rounded-full bg-[#EFEEEB] p-1">
+            {tab('email', 'Email me a code')}
+            {tab('sms', 'Text me a code')}
+          </div>
+        )}
 
-        {!sent ? (
+        {!channels ? <p className="m-0 mt-5 text-[0.9rem] text-[#6B7280]" role="status">Loading…</p> : !sent ? (
           <form className="mt-5 grid gap-4" onSubmit={send} noValidate>
             <label className="grid gap-1.5">
               <span className="text-[0.86rem] font-semibold text-[#1A1A2E]">Email, phone or partner handle</span>
@@ -195,6 +245,8 @@ function SignIn({ onSignedIn }: { onSignedIn: () => void }) {
             </div>
           </form>
         )}
+        <p className="m-0 mt-4 text-[0.82rem] text-[#6B7280]">Have a private dashboard link? Just open it.</p>
+        </>)}
 
         <p className="m-0 mt-6 text-center text-[0.86rem] text-[#4B5563]">
           New partner? <a href="/partners#partner-signup" className="font-semibold text-[#B54A00] hover:underline">Create your partner page</a>
@@ -259,7 +311,7 @@ function Dashboard({ data, onSignOut }: { data: PartnerDashboard; onSignOut: () 
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-6 py-8">
-      <section className={`flex flex-col gap-5 rounded-[24px] p-6 sm:p-8 md:flex-row md:items-center md:justify-between ${navy}`}>
+      <section className={`pg-hero relative flex flex-col gap-5 overflow-hidden rounded-[24px] p-6 shadow-[0_20px_50px_rgba(11,25,44,0.25)] sm:p-8 md:flex-row md:items-center md:justify-between ${navy}`}>
         <div className="min-w-0">
           <p className="m-0 flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[0.66rem] font-bold uppercase tracking-[0.12em] text-[#14532D]">
@@ -395,7 +447,16 @@ export default function PartnerPortalPage() {
 
   useEffect(() => {
     document.title = 'Partner portal | The Power Genie';
-    void load();
+    const key = new URLSearchParams(window.location.hash.slice(1)).get('key');
+    if (!key) {
+      void load();
+      return;
+    }
+    // Drop the key from the address bar and history before anything else happens.
+    window.history.replaceState(null, '', window.location.pathname);
+    void post({ action: 'link', key })
+      .then(result => (result.ok ? load() : setState({ phase: 'error', message: result.error || 'That dashboard link is not valid anymore.' })))
+      .catch(() => setState({ phase: 'error', message: 'We could not reach the server. Check your connection and try again.' }));
   }, [load]);
 
   async function signOut() {
@@ -405,8 +466,11 @@ export default function PartnerPortalPage() {
 
   const signedIn = state.phase === 'ready' ? state.data.partner : null;
 
+  const scene = state.phase === 'ready' ? 'pg-scene-dashboard' : 'pg-scene-signin';
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F5F1] text-[#1A1A2E]">
+    <div className={`flex min-h-screen flex-col text-[#1A1A2E] ${scene}`}>
+      <style>{BACKDROPS}</style>
       <header className="border-b border-[#1A1A2E]/8 bg-white">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-6">
           <Brand />
@@ -424,17 +488,17 @@ export default function PartnerPortalPage() {
             </div>
           ) : (
             <a className={quiet} href="/partners#partner-signup">
-              <Link2 className="h-4 w-4" aria-hidden="true" /> Create a partner page
+              <Link2 className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Create a partner page</span><span className="sm:hidden">New page</span>
             </a>
           )}
         </div>
       </header>
 
-      {state.phase === 'loading' && <div className="flex flex-1 items-center justify-center text-[#6B7280]" role="status">Loading…</div>}
+      {state.phase === 'loading' && <div className="flex flex-1 items-center justify-center text-white/80" role="status">Loading…</div>}
       {state.phase === 'signed-out' && <SignIn onSignedIn={() => { setState({ phase: 'loading' }); void load(); }} />}
       {state.phase === 'error' && (
         <div className="mx-auto flex max-w-md flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
-          <p role="alert" className="m-0 text-[#93000A]">{state.message}</p>
+          <p role="alert" className="m-0 rounded-xl bg-white px-4 py-3 text-[#93000A] shadow-lg">{state.message}</p>
           <button type="button" className={quiet} onClick={() => { setState({ phase: 'loading' }); void load(); }}>Try again</button>
         </div>
       )}

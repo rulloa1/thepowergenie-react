@@ -1,12 +1,14 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto'
 import { siteOrigin } from '../supabase/functions/_shared/notify.js'
-import { partnerLink, partnerQrUrl } from '../shared/partner.js'
+import { PARTNER_SLUG, partnerLink, partnerQrUrl } from '../shared/partner.js'
 import {
+  PARTNER_PORTAL_PATH,
   parsePartnerIdentifier,
   summarizeReferrals,
   type PartnerDashboard,
   type PartnerIdentifier,
 } from '../shared/partnerPortal.js'
+import { requireHubMember } from './hub-member.js'
 import { assertSameOrigin, clientIp, HttpError, isRecord, json, readWebJson } from './http.js'
 import { sendCustomEmail, sendCustomSms } from './notify.js'
 import { enforceRateLimit } from './rate-limit.js'
@@ -19,7 +21,12 @@ import { supabaseConfig, supabaseFetch } from './supabase.js'
  *   POST {action:'send'}      email or text a six-digit code to a partner's email or phone
  *   POST {action:'verify'}    trade that code for a session cookie
  *   POST {action:'signout'}   clear the cookie
+ *   POST {action:'link'}      trade a private dashboard key for a session cookie
+ *   POST {action:'status'}    which code channels (email, sms) are switched on
+ *   POST {action:'owner-link'} a partner's private dashboard link, for a signed-in hub owner or admin
  *
+ * The private link needs no email or SMS provider: a partner gets it on the sign-up screen,
+ * and the hub can copy it again from the Partners tab and send it any way it likes.
  * Partners are not Supabase auth users. The session is an HMAC-signed cookie that only this
  * server reads, and every query runs here with the service key, scoped to that partner's slug.
  */
@@ -43,6 +50,7 @@ type PartnerRow = {
   promo_code: string | null
   email: string
   phone: string
+  dashboard_key_version?: number
 }
 
 type Session = { pid: string; slug: string; exp: number }
@@ -81,6 +89,29 @@ export function codeHash(partnerId: string, code: string): string {
   return createHmac('sha256', secret()).update(`login-code:${partnerId}:${code}`).digest('hex')
 }
 
+function keySignature(partnerId: string, version: number): string {
+  return createHmac('sha256', secret()).update(`dashboard-key:${partnerId}:${version}`).digest('base64url').slice(0, 32)
+}
+
+/** `<partner id>.<signature>`: opens that partner's dashboard until the key version is bumped. */
+export function dashboardKey(partnerId: string, version: number): string {
+  return `${partnerId}.${keySignature(partnerId, version)}`
+}
+
+export function dashboardUrl(partnerId: string, version: number): string {
+  return `${siteOrigin(process.env.SITE_URL)}${PARTNER_PORTAL_PATH}#key=${dashboardKey(partnerId, version)}`
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function emailConfigured(): boolean {
+  return !!(process.env.RESEND_API_KEY?.trim() && process.env.NOTIFY_FROM?.trim())
+}
+
+function smsConfigured(): boolean {
+  return !!(process.env.TWILIO_ACCOUNT_SID?.trim() && process.env.TWILIO_AUTH_TOKEN?.trim() && process.env.TWILIO_FROM?.trim())
+}
+
 function readCookie(request: Request, name: string): string | null {
   const header = request.headers.get('cookie') || ''
   for (const part of header.split(';')) {
@@ -116,7 +147,7 @@ async function write(path: string, method: 'POST' | 'PATCH', body: Record<string
   }
 }
 
-const PARTNER_COLUMNS = 'id,slug,display_name,kind,business_name,promo_code,email,phone'
+const PARTNER_COLUMNS = 'id,slug,display_name,kind,business_name,promo_code,email,phone,dashboard_key_version'
 
 async function findPartner(identifier: PartnerIdentifier): Promise<PartnerRow | null> {
   const column = identifier.kind === 'email' ? 'email' : identifier.kind === 'phone' ? 'phone_key' : 'slug'
@@ -130,6 +161,11 @@ async function sendCode(request: Request, body: Record<string, unknown>): Promis
   const identifier = parsePartnerIdentifier(body.identifier)
   if (!identifier) throw new HttpError(400, 'Enter the email, phone number or handle you used for your page.')
   const channel = body.channel === 'sms' ? 'sms' : 'email'
+  if (!(channel === 'sms' ? smsConfigured() : emailConfigured())) {
+    throw new HttpError(503, channel === 'sms'
+      ? 'Text-message codes are not switched on yet. Use your private dashboard link instead.'
+      : 'Email codes are not switched on yet. Use your private dashboard link instead.')
+  }
   enforceRateLimit(`partner-code:${identifier.value}`, 3, THIRTY_MINUTES)
 
   const partner = await findPartner(identifier)
@@ -182,10 +218,41 @@ async function verifyCode(request: Request, body: Record<string, unknown>): Prom
     throw new HttpError(401, BAD_CODE)
   }
   await write(`/rest/v1/hub_partner_login_codes?id=eq.${latest.id}`, 'PATCH', { used_at: now })
+  return startSession(partner)
+}
 
+function startSession(partner: PartnerRow): Response {
   const maxAge = SESSION_DAYS * 24 * 60 * 60
   const token = sealSession({ pid: partner.id, slug: partner.slug, exp: Date.now() + maxAge * 1000 })
   return json({ ok: true }, 200, { 'set-cookie': sessionCookie(token, maxAge), 'cache-control': 'no-store' })
+}
+
+const BAD_LINK = 'That dashboard link is not valid anymore. Ask your Power Genie contact for a new one.'
+
+async function signInWithKey(request: Request, body: Record<string, unknown>): Promise<Response> {
+  enforceRateLimit(`partner-link:${clientIp(request)}`, 20, THIRTY_MINUTES)
+  const key = typeof body.key === 'string' ? body.key.trim() : ''
+  const [id, signature, extra] = key.split('.')
+  if (!id || !signature || extra !== undefined || !UUID.test(id)) throw new HttpError(401, BAD_LINK)
+  const [partner] = await rows<PartnerRow>(
+    `/rest/v1/hub_partners?select=${PARTNER_COLUMNS}&status=eq.active&id=eq.${encodeURIComponent(id)}&limit=1`,
+  )
+  if (!partner) throw new HttpError(401, BAD_LINK)
+  const left = Buffer.from(signature)
+  const right = Buffer.from(keySignature(partner.id, partner.dashboard_key_version ?? 1))
+  if (left.length !== right.length || !timingSafeEqual(left, right)) throw new HttpError(401, BAD_LINK)
+  return startSession(partner)
+}
+
+async function ownerLink(request: Request, body: Record<string, unknown>): Promise<Response> {
+  await requireHubMember(request)
+  const slug = typeof body.slug === 'string' ? body.slug.toLowerCase() : ''
+  if (!PARTNER_SLUG.test(slug)) throw new HttpError(400, 'Invalid partner.')
+  const [partner] = await rows<{ id: string; dashboard_key_version?: number }>(
+    `/rest/v1/hub_partners?select=id,dashboard_key_version&slug=eq.${encodeURIComponent(slug)}&limit=1`,
+  )
+  if (!partner) throw new HttpError(404, 'Partner not found.')
+  return json({ url: dashboardUrl(partner.id, partner.dashboard_key_version ?? 1) }, 200, { 'cache-control': 'no-store' })
 }
 
 async function dashboard(request: Request): Promise<Response> {
@@ -238,6 +305,9 @@ export async function handlePartnerPortal(request: Request): Promise<Response> {
   if (!isRecord(body)) throw new HttpError(400, 'Invalid request.')
   if (body.action === 'send') return sendCode(request, body)
   if (body.action === 'verify') return verifyCode(request, body)
+  if (body.action === 'link') return signInWithKey(request, body)
+  if (body.action === 'status') return json({ email: emailConfigured(), sms: smsConfigured() })
+  if (body.action === 'owner-link') return ownerLink(request, body)
   if (body.action === 'signout') return json({ ok: true }, 200, { 'set-cookie': sessionCookie('', 0) })
   throw new HttpError(400, 'Invalid request.')
 }

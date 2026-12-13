@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, Search } from 'lucide-react';
+import { Check, Copy, ExternalLink, KeyRound, Search } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { Button, Notice, Spinner, inputClass } from './ui';
 import { formatDateTime } from './time';
@@ -38,6 +38,35 @@ function CopyButton({ value, text }: { value: string; text: string }) {
     <Button variant="ghost" onClick={copy}>
       {state === 'done' ? <Check className="h-4 w-4 text-hub-success-ink" /> : <Copy className="h-4 w-4" />}
       {state === 'done' ? 'Copied' : state === 'failed' ? 'Copy failed' : text}
+    </Button>
+  );
+}
+
+/** Fetches the partner's private dashboard link from the server, then copies it. */
+function DashboardLinkButton({ slug }: { slug: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+  const copy = async () => {
+    setState('busy');
+    try {
+      const { data } = await supabase!.auth.getSession();
+      const response = await fetch('/api/partner-portal', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
+        body: JSON.stringify({ action: 'owner-link', slug }),
+      });
+      const body = (await response.json().catch(() => ({}))) as { url?: string };
+      if (!response.ok || !body.url) throw new Error('link');
+      await navigator.clipboard.writeText(body.url);
+      setState('done');
+    } catch {
+      setState('failed');
+    }
+    window.setTimeout(() => setState('idle'), 2500);
+  };
+  return (
+    <Button variant="ghost" onClick={copy} disabled={state === 'busy'} title="Copies the partner's private sign-in link. Send it only to them.">
+      {state === 'done' ? <Check className="h-4 w-4 text-hub-success-ink" /> : <KeyRound className="h-4 w-4" />}
+      {state === 'done' ? 'Copied' : state === 'failed' ? 'Copy failed' : state === 'busy' ? 'Copying…' : 'Copy dashboard link'}
     </Button>
   );
 }
@@ -179,6 +208,7 @@ export default function PartnersTab({ sample = false }: { sample?: boolean }) {
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <CopyButton value={link} text="Copy link" />
                   <CopyButton value={qr} text="Copy QR" />
+                  {!sample && <DashboardLinkButton slug={p.slug} />}
                 </div>
               </li>
             );
