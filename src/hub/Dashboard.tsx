@@ -547,7 +547,7 @@ function HubApp({
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="dashboard-nav-label">{label}</span>
-                <span className="dashboard-nav-short" aria-hidden="true">{id === 'conference' ? 'Room' : id === 'schedule' ? 'Schedule' : label}</span>
+                <span className="dashboard-nav-short" aria-hidden="true">{id === 'conference' ? 'Room' : id === 'schedule' ? 'Schedule' : id === 'partners' ? 'Partners' : label}</span>
                 {id === 'leads' && leads.unseen > 0 && (
                   <span className={cn(
                     'dashboard-unseen inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-[0.68rem] font-black',
