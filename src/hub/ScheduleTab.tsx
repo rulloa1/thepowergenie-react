@@ -2,6 +2,7 @@ import { ownerEmailLabel } from './ownerEmailLabel';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  CalendarDays,
   CalendarPlus,
   CheckCircle2,
   Download,
@@ -10,6 +11,7 @@ import {
   Globe,
   LayoutDashboard,
   Link2,
+  List,
   Mail,
   MapPin,
   Phone,
@@ -17,6 +19,8 @@ import {
 } from 'lucide-react';
 import UsageCard, { type CustomerUsage } from '../components/dashboard/UsageCard';
 import PersonalCalendarExport from './PersonalCalendarExport';
+import MonthCalendar, { type CalendarChip } from './MonthCalendar';
+import { compactTime, monthGrid, monthOfKey, shiftMonth, type MonthRef } from './monthGrid';
 import { callFunction, supabase } from '../lib/supabase';
 import type { Profile } from './Dashboard';
 import { Button, Notice, Spinner, cn, inputClass, labelClass } from './ui';
@@ -76,6 +80,16 @@ type Item =
   | { kind: 'appt'; start: string; end: string; appt: Appointment }
   | { kind: 'busy'; start: string; end: string };
 
+type ScheduleView = 'list' | 'month';
+const VIEW_KEY = 'hub.schedule.view';
+
+function readView(): ScheduleView {
+  try { return localStorage.getItem(VIEW_KEY) === 'month' ? 'month' : 'list'; } catch { return 'list'; }
+}
+
+/** The list shows what's still ahead; anything that ended over 2 hours ago is past. */
+const upcomingSince = () => new Date(Date.now() - 2 * 3600_000).toISOString();
+
 const GOOGLE_MESSAGES: Record<string, { tone: 'success' | 'error' | 'warn'; text: string }> = {
   connected: { tone: 'success', text: 'Google Calendar connected. New bookings will appear on your phone.' },
   denied: { tone: 'warn', text: 'Google Calendar was not connected (access was declined).' },
@@ -111,6 +125,15 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
   const [showCancelled, setShowCancelled] = useState(false);
   const [functionsReady, setFunctionsReady] = useState(true);
   const [usageByAppointment, setUsageByAppointment] = useState<Record<string, CustomerUsage>>({});
+  const [view, setView] = useState<ScheduleView>(readView);
+  const [month, setMonth] = useState<MonthRef>(() => monthOfKey(todayCentralKey()));
+  const [selectedDay, setSelectedDay] = useState<string | null>(() => todayCentralKey());
+  const [listSince, setListSince] = useState(upcomingSince);
+
+  const chooseView = (next: ScheduleView) => {
+    setView(next);
+    try { localStorage.setItem(VIEW_KEY, next); } catch { /* private mode */ }
+  };
 
   useEffect(() => {
     // Drop ?google=… so a refresh doesn't repeat the banner.
@@ -132,7 +155,11 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
     }
     setLoading(true);
     setError(null);
-    const since = new Date(Date.now() - 2 * 3600_000).toISOString();
+    const upcoming = upcomingSince();
+    setListSince(upcoming);
+    // The month view also needs past appointments for the month on screen.
+    const gridStart = centralToIso(monthGrid(month)[0].key, '00:00');
+    const since = gridStart < upcoming ? gridStart : upcoming;
     const [apptRes, statusRes, eventRes] = await Promise.all([
       supabase!
         .from('hub_appointments')
@@ -164,13 +191,13 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
       setBusy(statusRes.data!.busy ?? []);
     }
     setLoading(false);
-  }, [profile.id]);
+  }, [profile.id, month]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const items = useMemo(() => {
+  const { items, chipsByDay, itemsByDay } = useMemo(() => {
     const visible = appts.filter((a) => showCancelled || a.status === 'booked');
     const booked = appts.filter((a) => a.status === 'booked');
     const list: Item[] = visible.map((a) => ({ kind: 'appt', start: a.starts_at, end: a.ends_at, appt: a }));
@@ -182,14 +209,31 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
       if (!mirrors) list.push({ kind: 'busy', start: b.start, end: b.end });
     }
     list.sort((x, y) => new Date(x.start).getTime() - new Date(y.start).getTime());
-    const groups = new Map<string, Item[]>();
+    const byDay = new Map<string, Item[]>();
+    const upcoming = new Map<string, Item[]>();
+    const chips = new Map<string, CalendarChip[]>();
     for (const it of list) {
       const k = centralDateKey(it.start);
-      if (!groups.has(k)) groups.set(k, []);
-      groups.get(k)!.push(it);
+      if (!byDay.has(k)) byDay.set(k, []);
+      byDay.get(k)!.push(it);
+      if (new Date(it.end).getTime() >= new Date(listSince).getTime()) {
+        if (!upcoming.has(k)) upcoming.set(k, []);
+        upcoming.get(k)!.push(it);
+      }
+      if (!chips.has(k)) chips.set(k, []);
+      chips.get(k)!.push(
+        it.kind === 'busy'
+          ? { id: `b-${it.start}`, kind: 'busy', time: compactTime(formatTime(it.start)), label: 'Busy' }
+          : {
+            id: it.appt.id,
+            kind: it.appt.status === 'cancelled' ? 'cancelled' : 'appt',
+            time: compactTime(formatTime(it.start)),
+            label: it.appt.customer_name,
+          },
+      );
     }
-    return [...groups.entries()];
-  }, [appts, busy, showCancelled]);
+    return { items: [...upcoming.entries()], chipsByDay: chips, itemsByDay: byDay };
+  }, [appts, busy, showCancelled, listSince]);
 
   const connect = async () => {
     const { data, error } = await callFunction<{ url: string }>('google-oauth', { body: { action: 'start' } });
@@ -230,6 +274,29 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
 
   const today = todayCentralKey();
 
+  const renderItem = (it: Item) =>
+    it.kind === 'busy' ? (
+      <li key={`b-${it.start}`} className="flex items-center gap-3 rounded-2xl border border-dashed border-hub-control bg-hub-muted px-4 py-3 text-[0.9rem] text-hub-soft">
+        <span className="w-[120px] shrink-0 font-semibold text-hub-soft">{formatTime(it.start)} – {formatTime(it.end)}</span>
+        Busy (Google Calendar)
+      </li>
+    ) : (
+      <AppointmentCard
+        key={it.appt.id}
+        usage={usageByAppointment[it.appt.id] ?? null}
+        appt={it.appt}
+        isOwner={isOwner}
+        members={members}
+        events={rowsFor(it.appt.id)}
+        onCancel={cancel}
+        onResync={resync}
+        onRescheduled={(warning) => {
+          setNotice(warning ? { tone: 'warn', text: warning } : { tone: 'success', text: 'Appointment moved on every connected calendar.' });
+          load();
+        }}
+      />
+    );
+
   if (sample) {
     return (
       <section aria-label="Upcoming appointments" className="rounded-3xl bg-hub-surface p-4 sm:p-6">
@@ -252,15 +319,30 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
         onConnect={connect}
         onDisconnect={disconnect}
       />
-      <PersonalCalendarExport periods={appts.filter((appointment) => appointment.status === 'booked').map((appointment) => ({ start: appointment.starts_at, end: appointment.ends_at }))} />
+      <PersonalCalendarExport periods={appts.filter((appointment) => appointment.status === 'booked' && appointment.ends_at >= listSince).map((appointment) => ({ start: appointment.starts_at, end: appointment.ends_at }))} />
 
       <section aria-label="Upcoming appointments" className="rounded-3xl bg-hub-surface p-4 shadow-[0_10px_30px_rgba(10,20,40,0.06)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="m-0 text-lg font-bold">Upcoming</h2>
+            <h2 className="m-0 text-lg font-bold">{view === 'month' ? 'Calendar' : 'Upcoming'}</h2>
             <p className="m-0 text-[0.86rem] text-hub-soft">Appointments and your Google busy time · Central time</p>
           </div>
           <div className="flex items-center gap-2">
+            <div role="group" aria-label="Calendar view" className="inline-flex rounded-full border border-hub-line p-0.5">
+              {([['list', 'List', List], ['month', 'Month', CalendarDays]] as const).map(([value, label, Icon]) => (
+                <button
+                  key={value}
+                  onClick={() => chooseView(value)}
+                  aria-pressed={view === value}
+                  className={cn(
+                    'inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-[0.86rem] font-semibold',
+                    view === value ? 'bg-hub-primary text-hub-on-primary' : 'text-hub-soft hover:text-hub-ink',
+                  )}
+                >
+                  <Icon className="h-4 w-4" /> {label}
+                </button>
+              ))}
+            </div>
             <button onClick={load} className="flex h-10 w-10 items-center justify-center rounded-full border border-hub-line hover:border-hub-ink" aria-label="Refresh">
               <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} />
             </button>
@@ -304,7 +386,37 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
           Show cancelled
         </label>
 
-        {loading && !appts.length ? (
+        {view === 'month' ? (
+          <>
+            <MonthCalendar
+              month={month}
+              today={today}
+              selected={selectedDay}
+              chipsByDay={chipsByDay}
+              onSelect={setSelectedDay}
+              onMonthChange={(delta) => setMonth((m) => shiftMonth(m, delta))}
+              onToday={() => {
+                setMonth(monthOfKey(today));
+                setSelectedDay(today);
+              }}
+            />
+            {selectedDay && (
+              <div className="mt-5 border-t border-hub-line pt-4">
+                <h3 className="m-0 mb-2 text-[0.82rem] font-semibold uppercase tracking-wide text-hub-soft">
+                  {selectedDay === today ? 'Today · ' : ''}
+                  {formatDay(centralToIso(selectedDay, '12:00'))}
+                </h3>
+                {loading && !appts.length ? (
+                  <div className="py-6 text-center text-hub-soft"><Spinner /></div>
+                ) : itemsByDay.get(selectedDay)?.length ? (
+                  <ul className="m-0 grid list-none gap-2 p-0">{itemsByDay.get(selectedDay)!.map(renderItem)}</ul>
+                ) : (
+                  <p className="m-0 py-4 text-hub-soft">Nothing on the calendar this day.</p>
+                )}
+              </div>
+            )}
+          </>
+        ) : loading && !appts.length ? (
           <div className="py-10 text-center text-hub-soft"><Spinner /></div>
         ) : items.length === 0 ? (
           <p className="py-10 text-center text-hub-soft">Nothing on the calendar yet. Bookings from the /book page will show up here.</p>
@@ -317,29 +429,7 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
                   {formatDay(list[0].start)}
                 </h3>
                 <ul className="m-0 grid list-none gap-2 p-0">
-                  {list.map((it) =>
-                    it.kind === 'busy' ? (
-                      <li key={`b-${it.start}`} className="flex items-center gap-3 rounded-2xl border border-dashed border-hub-control bg-hub-muted px-4 py-3 text-[0.9rem] text-hub-soft">
-                        <span className="w-[120px] shrink-0 font-semibold text-hub-soft">{formatTime(it.start)} – {formatTime(it.end)}</span>
-                        Busy (Google Calendar)
-                      </li>
-                    ) : (
-                      <AppointmentCard
-                        key={it.appt.id}
-                        usage={usageByAppointment[it.appt.id] ?? null}
-                        appt={it.appt}
-                        isOwner={isOwner}
-                        members={members}
-                        events={rowsFor(it.appt.id)}
-                        onCancel={cancel}
-                        onResync={resync}
-                        onRescheduled={(warning) => {
-                          setNotice(warning ? { tone: 'warn', text: warning } : { tone: 'success', text: 'Appointment moved on every connected calendar.' });
-                          load();
-                        }}
-                      />
-                    ),
-                  )}
+                  {list.map(renderItem)}
                 </ul>
               </div>
             ))}
@@ -349,7 +439,6 @@ export default function ScheduleTab({ profile, adding, setAdding }: {
     </div>
   );
 }
-
 function GoogleCard({
   google,
   members,
