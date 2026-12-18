@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
-import { Mail, Phone, Calendar, ArrowUpRight, Sparkles } from 'lucide-react';
+import { Mail, Phone, Calendar, ArrowUpRight, Sparkles, Link2, Users, House } from 'lucide-react';
 import ScrollWorld from './components/ScrollWorld';
 import BrandPage from './components/BrandPage';
 import Toast from './components/Toast';
@@ -291,9 +291,13 @@ export default function App() {
   const { t } = useLang();
   const bookLabel = partnerSignup ? PARTNER_CTA : t.book;
   const place = useVisitorPlace();
-  const worldText = useMemo(() => sectionText(t, place.name, bookHref, bookLabel, !partnerSignup), [t, place.name, bookHref, bookLabel, partnerSignup]);
+  const worldText = useMemo(() => {
+    const copy = sectionText(t, place.name, bookHref, bookLabel, !partnerSignup);
+    if (partnerSignup) copy.sun = { ...copy.sun, eyebrow: 'HOUSTON SOLAR GENERATION', title: 'Could solar fit your Houston home?', body: 'Review your electricity use, roof, and solar and battery options with Horace Lawrence, your Sunrun solar advisor. Get a personalized, no-obligation assessment.' };
+    return copy;
+  }, [t, place.name, bookHref, bookLabel, partnerSignup]);
   const presenter: Presenter | undefined = partnerSignup
-    ? { eyebrow: 'Partner preview', name: 'Your name here', line: PRESENTS, cta: { label: `${PARTNER_CTA} ↓`, href: '#partner-signup' } }
+    ? { eyebrow: 'THE POWER GENIE PARTNER NETWORK', name: 'Your Name. Your Network. Your Power.', line: 'A personalized solar referral page and shareable link', cta: { label: `${PARTNER_CTA} →`, href: '#partner-signup' } }
     : partner ? { eyebrow: 'A personal invitation', name: partner.displayName, line: PRESENTS, detail: partnerDetail(partner), ribbon: true }
       // An unknown or broken slug still opens the full site, under a generic banner.
       : partnerSlug && partnerLoaded ? { eyebrow: 'The PowerGenie Experience', name: 'The Power Genie', line: PRESENTS, ribbon: true } : undefined;
@@ -448,6 +452,39 @@ export default function App() {
           onNavigateBrands={() => handleNavigate('brands')}
         />
       </main>
+
+      {partnerSignup && (
+        <section aria-labelledby="partner-steps-title" className="relative overflow-hidden bg-[linear-gradient(180deg,#EAF5FF_0%,#F7FAFE_100%)] px-5 py-16 text-[#10264D] sm:px-8 sm:py-20">
+          <div className="mx-auto max-w-6xl">
+            <div className="mx-auto max-w-3xl text-center">
+              <p className="mb-3 text-xs font-extrabold uppercase tracking-[0.22em] text-[#C45A12]">A simple way to grow together</p>
+              <h2 id="partner-steps-title" className="m-0 text-[clamp(2rem,5vw,3.5rem)] font-extrabold leading-[1.02] tracking-tight">Turn your connections into new possibilities.</h2>
+              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#34496A] sm:text-lg">Get a personal page, share it with people you know, and help homeowners explore their solar options with a local advisor.</p>
+            </div>
+            <div className="mt-12 grid gap-4 md:grid-cols-3">
+              {[
+                { icon: Link2, number: '01', title: 'Get your link', body: 'Create your partner page with your name and details.' },
+                { icon: Users, number: '02', title: 'Share your network', body: 'Send your page by text, email, or social media.' },
+                { icon: House, number: '03', title: 'Connect homeowners', body: 'Help interested homeowners request a personalized assessment.' },
+              ].map(({ icon: Icon, number, title, body }) => (
+                <article key={number} className="rounded-3xl border border-[#B8D4F2] bg-white/85 p-7 shadow-[0_16px_45px_rgba(16,38,77,0.07)]">
+                  <div className="flex items-center justify-between">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EAF3FF] text-[#10264D]"><Icon className="h-7 w-7" aria-hidden="true" /></span>
+                    <span className="text-sm font-extrabold tracking-[0.16em] text-[#C45A12]">{number}</span>
+                  </div>
+                  <h3 className="mb-2 mt-6 text-xl font-extrabold">{title}</h3>
+                  <p className="m-0 leading-relaxed text-[#52647E]">{body}</p>
+                </article>
+              ))}
+            </div>
+            <div className="mt-10 text-center">
+              <a href="#partner-signup" className="inline-flex min-h-14 items-center justify-center gap-3 rounded-full bg-[#10264D] px-8 py-4 text-base font-bold text-white no-underline shadow-[0_12px_30px_rgba(16,38,77,0.22)] transition hover:-translate-y-0.5 hover:bg-[#193867] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2">
+                <ArrowUpRight className="h-5 w-5 text-[#FF9A22]" aria-hidden="true" /> Get Your Partner Link
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
 
       <OriginStory />
 
