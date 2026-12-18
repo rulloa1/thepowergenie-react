@@ -1,8 +1,8 @@
 import { assertSameOrigin, clientIp, HttpError, isRecord, json, readWebJson, secretEqual } from '../http.js'
 import { requireHubMember, type HubMember } from '../hub-member.js'
 import { enforceRateLimit } from '../rate-limit.js'
-import { supabaseConfig, supabaseRequest } from '../supabase.js'
-import { deleteRows, patchRows, selectOne } from './db.js'
+import { deleteStorageObjects, supabaseConfig, supabaseRequest } from '../supabase.js'
+import { deleteRows, patchRows, selectOne, selectRows } from './db.js'
 import {
   approveProposal,
   cancelFollowup,
@@ -68,6 +68,26 @@ async function proposalByToken(token: string | null): Promise<ProposalRow | null
 /** Relative on the customer's page (same origin, allowed by its CSP); absolute for the dashboard preview frame. */
 function imageUrl(token: string, base = ''): string {
   return `${base}/api/assistant?route=workflow&action=roof&t=${token}`
+}
+
+/** Storage objects behind a lead's file rows (powergenie_files and hub_appointment_files). */
+async function deleteLeadFiles(leadId: string, customer: boolean, booking: boolean): Promise<void> {
+  const byBucket = new Map<string, string[]>()
+  const add = (bucket: string, path: string | null | undefined) => {
+    if (!path) return
+    byBucket.set(bucket, [...(byBucket.get(bucket) ?? []), path])
+  }
+  if (customer) {
+    const rows = await selectRows<{ storage_path: string | null }>('powergenie_files', { customer_id: `eq.${leadId}` }, { select: 'storage_path' })
+    for (const row of rows) add('powergenie', row.storage_path)
+  }
+  if (booking) {
+    const rows = await selectRows<{ bucket: string | null; storage_path: string | null }>(
+      'hub_appointment_files', { appointment_id: `eq.${leadId}` }, { select: 'bucket,storage_path' },
+    )
+    for (const row of rows) add(row.bucket || 'hub-light-bills', row.storage_path)
+  }
+  for (const [bucket, paths] of byBucket) await deleteStorageObjects(bucket, paths)
 }
 
 /** /api/assistant?route=workflow&action=… */
@@ -219,6 +239,9 @@ export async function handleWorkflow(request: Request, url: URL): Promise<Respon
         if (qualified) throw new HttpError(409, 'This booking has confirmed referral credit. Archive it to preserve the referral record.')
         await cancelBooking(request, member, leadId)
       }
+      // Remove the stored bills first: once their rows are gone nothing points at them.
+      // A Storage failure stops here with every row intact, so the delete can be retried.
+      await deleteLeadFiles(leadId, Boolean(customer), Boolean(booking))
       await deleteRows('hub_lead_seen', { lead_id: `eq.${leadId}` })
       await deleteRows('hub_sequences', { lead_id: `eq.${leadId}` })
       await deleteRows('hub_conference_rooms', { customer_id: `eq.${leadId}` })

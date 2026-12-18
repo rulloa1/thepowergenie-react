@@ -151,9 +151,11 @@ export async function handleExtract(request: Request): Promise<Response> {
 
 /**
  * Signed-in hub members can read a light bill with the same extractor the
- * website assistant uses. The bytes come from the member; this route does
- * not accept a storage path, so it cannot pull an existing private object.
- * Saving the lead stays on RLS in the browser.
+ * website assistant uses. The member either uploads through /api/uploads and
+ * sends that signed receipt (files of any allowed size), or sends the bytes
+ * inline as base64 (small files only: Vercel rejects bodies over 4.5 MB).
+ * A bare storage path is never accepted, so this cannot pull an existing
+ * private object. Saving the lead stays on RLS in the browser.
  */
 export async function handleHubBill(request: Request): Promise<Response> {
   assertSameOrigin(request)
@@ -161,6 +163,21 @@ export async function handleHubBill(request: Request): Promise<Response> {
   enforceRateLimit(`hub-bill:${member.id}`, 20, TEN_MINUTES)
   const body = await readWebJson(request, 16_000_000)
   if (!isRecord(body)) throw new HttpError(400, 'Invalid request.')
+  if (typeof body.receipt === 'string' && body.receipt) {
+    const receipt = openReceipt(body.receipt)
+    try {
+      const bytes = await downloadObject(receipt.path)
+      const sniffed = assertBillBytes(bytes, receipt.mimeType)
+      const fields = await extractBill(bytes, sniffed)
+      const warning = isBlankBill(fields)
+        ? 'I could not read that automatically. You can type the details below, and the file can still be attached.'
+        : null
+      return json({ fields, warning })
+    } finally {
+      // The browser keeps the file and attaches it itself; the upload copy is only for reading.
+      await deleteObject(receipt.path)
+    }
+  }
   const fileName = typeof body.fileName === 'string' ? body.fileName : 'light-bill'
   const mimeType = typeof body.mimeType === 'string' ? body.mimeType : ''
   const dataBase64 = typeof body.dataBase64 === 'string' ? body.dataBase64 : ''
@@ -209,13 +226,27 @@ function requestUrl(request: Request): URL {
   }
 }
 
+/** Labels the site's own pages send (src/lib/visitTrack.ts callers). Anything else is rejected. */
+const VISIT_PAGES = new Map(
+  [
+    '/book',
+    '/book Consultation & Light Bill Intake',
+    '/homeowner Referral Submission Form',
+    'Assistant Intake (Bill Upload)',
+    'Assistant Intake (Consultation Form)',
+  ].map(label => [label, label]),
+)
+
 export async function handleVisit(request: Request): Promise<Response> {
   assertSameOrigin(request)
   const ip = clientIp(request)
   // Limit to 3 visit alerts per IP per 10 minutes so rapid navigation doesn't spam
   enforceRateLimit(`visit:${ip}`, 3, TEN_MINUTES)
   const body = await readWebJson(request, 4000).catch(() => ({}))
-  const page = isRecord(body) && typeof body.page === 'string' && body.page.trim() ? body.page.trim().slice(0, 80) : '/book'
+  const requested = isRecord(body) && typeof body.page === 'string' ? body.page.trim() : ''
+  // The alert goes to the team's phones, so only fixed labels are sent, never caller text.
+  const page = requested ? VISIT_PAGES.get(requested) : '/book'
+  if (!page) throw new HttpError(400, 'Invalid request.')
   await notifyPageVisit(page, ip)
   return json({ ok: true })
 }
