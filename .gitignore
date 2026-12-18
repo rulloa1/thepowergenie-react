@@ -24,5 +24,6 @@ scripts/seedance-*.txt
 
 # Local Claude Code settings and hook output
 .claude/settings.local.json
+.claude/hooks/
 .backups/
 *.backup.[0-9]*
