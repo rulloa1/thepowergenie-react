@@ -52,8 +52,9 @@
 .customers-card-heading > button > span:last-child { font-size: 14px; }
 .customers-card-actions { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .customers-card-summary { padding-top: 16px; border-top: 1px solid rgba(51, 65, 85, 0.45); }
-.customers-facts { margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.customers-facts { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .customer-fact-card {
+  min-width: 0;
   padding: 11px 14px;
   border-radius: 13px;
   background: rgba(2, 6, 23, 0.55);
@@ -89,6 +90,13 @@
   .customers-workspace .customers-views { justify-self: stretch; }
   .customers-card { padding: 16px; }
   .customers-card-actions { justify-content: flex-start; }
-  .customers-facts { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .customers-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .customers-details-link { justify-content: flex-start; margin-top: 12px; }
+  /* Wrap the summary values instead of cutting them off with an ellipsis. */
+  .customers-facts dd .truncate { white-space: normal; overflow-wrap: anywhere; }
 }
+/* Keep lead cards inside the viewport: an implicit grid track sizes to its
+   content, so a wide row inside an open card pushed the whole list past the
+   screen edge on phones. */
+.customers-list { grid-template-columns: minmax(0, 1fr); }
+.customers-card { min-width: 0; }
