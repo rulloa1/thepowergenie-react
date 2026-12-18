@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { parseOptionBWorkflow } from '../src/hub/optionB'
 
-const ROOT = 'private-assets/cust_patricia'
 const BANNED = ['Ferrell', 'Hanna Ward', 'Hannah Ward', '206732844', 'AN14864224', '23929051', 'patricia-ferrell', '9896']
 
 function files(dir: string): string[] {
@@ -15,29 +14,11 @@ function files(dir: string): string[] {
   })
 }
 
-test('customer files stay in the private folder and the workflow json has no personal details', () => {
-  const proposal = readFileSync(join(ROOT, 'sunrun-proposal.html'), 'utf8')
-  const workflowRaw = readFileSync(join(ROOT, 'option-b.json'), 'utf8')
-  assert.match(proposal, /Ferrell/)
-  assert.doesNotMatch(proposal, /\/assets\/|\/documents\//)
-  for (const needle of BANNED) assert.equal(workflowRaw.includes(needle), false, needle)
-  for (const name of ['entergy-bill.png', 'solar-plan.jpg', 'footprint-plan.jpg']) {
-    assert.ok(statSync(join(ROOT, name)).size > 10_000, name)
-  }
-
-  const workflow = parseOptionBWorkflow(workflowRaw, 'cust_patricia')
-  assert.ok(workflow)
-  assert.deepEqual(
-    workflow.documents.map(document => document.path),
-    [
-      'customers/cust_patricia/sunrun-proposal.html',
-      'customers/cust_patricia/solar-plan.jpg',
-      'customers/cust_patricia/footprint-plan.jpg',
-      'customers/cust_patricia/entergy-bill.png',
-    ],
-  )
-  assert.equal(workflow.steps.some(step => step.description.includes('{{accountNumber}}')), true)
-  assert.equal(workflow.steps.some(step => step.description.includes('{{address}}')), true)
+test('customer documents are not kept in the repository', () => {
+  // They live in the private `powergenie` Storage bucket under customers/<id>/.
+  const tracked = execFileSync('git', ['ls-files', '--', 'private-assets'], { encoding: 'utf8' }).trim()
+  assert.equal(tracked, '', 'nothing under private-assets/ is committed')
+  assert.match(readFileSync('.gitignore', 'utf8'), /^private-assets\/$/m)
 })
 
 test('the client, public site, and shared code do not contain the homeowner record', () => {
