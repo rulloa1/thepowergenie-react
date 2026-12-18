@@ -190,6 +190,31 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
+/** Files up to this size are sent inline; base64 of 3 MB stays under Vercel's 4.5 MB body limit. */
+const INLINE_BILL_BYTES = 3 * 1024 * 1024;
+
+/** Uploads the file to a short-lived pending path and returns the server's signed receipt for it. */
+async function uploadBillForReading(file: File, mimeType: string): Promise<{ receipt: string } | { error: string }> {
+  const failed = { error: 'Could not upload that bill to read it. You can still type the numbers.' };
+  try {
+    const started = await fetch('/api/assistant?route=uploads', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ fileName: file.name, mimeType, sizeBytes: file.size }),
+    });
+    const ticket = await started.json().catch(() => null) as { signedUrl?: string; receipt?: string; error?: string } | null;
+    if (!started.ok || !ticket?.signedUrl || !ticket.receipt) return { error: ticket?.error || failed.error };
+    const form = new FormData();
+    form.append('cacheControl', '3600');
+    form.append('', file, file.name);
+    const uploaded = await fetch(ticket.signedUrl, { method: 'PUT', body: form });
+    if (!uploaded.ok) return failed;
+    return { receipt: ticket.receipt };
+  } catch {
+    return failed;
+  }
+}
+
 /** Reads a bill with the same extractor the website assistant uses. The person can correct the fields. */
 export async function readLeadBill(file: File): Promise<{ fields: BillFields; warning: string | null } | { error: string }> {
   const db = client();
@@ -200,11 +225,21 @@ export async function readLeadBill(file: File): Promise<{ fields: BillFields; wa
   const { data: sessionData } = await db.auth.getSession();
   const token = sessionData.session?.access_token;
   if (!token) return { error: 'Sign in again to read the bill. You can still type the numbers.' };
-  let dataBase64 = '';
-  try {
-    dataBase64 = await fileToBase64(file);
-  } catch {
-    return { error: 'Could not read that file. You can still type the numbers.' };
+  // Large files go through a signed Storage upload: Vercel rejects request bodies
+  // over 4.5 MB, and base64 makes a file a third bigger.
+  let billBody: Record<string, string>;
+  if (file.size > INLINE_BILL_BYTES) {
+    const receipt = await uploadBillForReading(file, mimeType);
+    if ('error' in receipt) return receipt;
+    billBody = { receipt: receipt.receipt };
+  } else {
+    let dataBase64 = '';
+    try {
+      dataBase64 = await fileToBase64(file);
+    } catch {
+      return { error: 'Could not read that file. You can still type the numbers.' };
+    }
+    billBody = { fileName: file.name, mimeType, dataBase64 };
   }
   const response = await fetch('/api/assistant?route=hub-bill', {
     method: 'POST',
@@ -212,7 +247,7 @@ export async function readLeadBill(file: File): Promise<{ fields: BillFields; wa
       authorization: `Bearer ${token}`,
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ fileName: file.name, mimeType, dataBase64 }),
+    body: JSON.stringify(billBody),
   });
   const payload = await response.json().catch(() => null) as { fields?: BillFields; warning?: string | null; error?: string } | null;
   if (!response.ok || !payload?.fields) {

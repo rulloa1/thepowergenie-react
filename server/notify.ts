@@ -104,6 +104,8 @@ export type BillUploadAlert = {
   customerName: string | null
   esiid: string
   accountNumber: string
+  /** False when the number typed on /bill differs from the one already on file. */
+  accountMatches?: boolean
   fileName: string
 }
 
@@ -122,7 +124,7 @@ export async function notifyBillUpload(alert: BillUploadAlert): Promise<void> {
   const text = [
     'Bill uploaded from the shared /bill link.',
     `Customer: ${customer} (ESI ID ending ${last4})`,
-    `Account number: ${alert.accountNumber}`,
+    `Account number: ${alert.accountNumber}${alert.accountMatches === false ? ' (does not match the one on file)' : ''}`,
     `File: ${alert.fileName}`,
     `Open the customer: ${customerUrl}`,
   ].join('\n')

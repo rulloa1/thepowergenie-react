@@ -276,6 +276,20 @@ export async function moveObject(fromPath: string, toPath: string): Promise<void
   throw new HttpError(502, 'The bill could not be saved. Please try again.')
 }
 
+/** Deletes objects from one bucket. Throws when Storage refuses, so callers can stop before dropping the rows that point at them. */
+export async function deleteStorageObjects(bucket: string, paths: string[]): Promise<void> {
+  if (!paths.length) return
+  const response = await supabaseFetch(`/storage/v1/object/${encodeURIComponent(bucket)}`, {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ prefixes: paths }),
+  })
+  if (!response.ok) {
+    console.error('supabase_storage_delete_failed', bucket, response.status)
+    throw new HttpError(502, 'Could not delete the stored files. Please try again.')
+  }
+}
+
 export async function deleteObject(objectPath: string): Promise<void> {
   await supabaseFetch('/storage/v1/object/powergenie', {
     method: 'DELETE',

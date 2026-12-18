@@ -25,11 +25,11 @@ function digits(value: string): string {
   return value.replace(/\D/g, '')
 }
 
-type MatchedCustomer = { id: string; name: string | null }
+type MatchedCustomer = { id: string; name: string | null; accountNumber: string | null }
 
 async function findCustomer(esiid: string): Promise<MatchedCustomer | null> {
   const params = new URLSearchParams()
-  params.set('select', 'id,customer_name')
+  params.set('select', 'id,customer_name,account_number')
   params.set('esiid', `eq.${esiid}`)
   params.set('order', 'created_at.desc')
   params.set('limit', '1')
@@ -38,11 +38,16 @@ async function findCustomer(esiid: string): Promise<MatchedCustomer | null> {
     console.error('bill_intake_lookup_failed', response.status)
     throw new HttpError(502, 'We could not check that ESI ID just now. Please try again.')
   }
-  const rows = (await response.json()) as Array<{ id?: unknown; customer_name?: unknown }>
+  const rows = (await response.json()) as Array<{ id?: unknown; customer_name?: unknown; account_number?: unknown }>
   const id = rows[0]?.id
   if (typeof id !== 'string' || !id) return null
   const name = rows[0]?.customer_name
-  return { id, name: typeof name === 'string' ? name : null }
+  const account = rows[0]?.account_number
+  return {
+    id,
+    name: typeof name === 'string' ? name : null,
+    accountNumber: typeof account === 'string' && account.trim() ? account.trim() : null,
+  }
 }
 
 async function patchCustomer(customerId: string, patch: Record<string, unknown>): Promise<void> {
@@ -115,9 +120,18 @@ export async function saveBillIntake(body: unknown, now = new Date()): Promise<'
     storage_path: finalPath,
     created_at: createdAt,
   })
-  await bestEffort('account_number', () =>
-    patchCustomer(customerId, { account_number: accountNumber, updated_at: createdAt }),
-  )
+  // The ESI ID is the only check on this public link and can be looked up by
+  // address, so a stored account number is never overwritten from here. A
+  // different number is recorded in the activity note for the team to review.
+  const storedAccount = customer.accountNumber
+  if (!storedAccount) {
+    await bestEffort('account_number', () =>
+      patchCustomer(customerId, { account_number: accountNumber, updated_at: createdAt }),
+    )
+  }
+  const accountNote = storedAccount && storedAccount !== accountNumber
+    ? ` Account number entered: ${accountNumber} (does not match the ${storedAccount} on file).`
+    : ` Account number: ${accountNumber}.`
   await bestEffort('activity', () =>
     insertRow('powergenie_activity', {
       id: randomUUID(),
@@ -125,7 +139,7 @@ export async function saveBillIntake(body: unknown, now = new Date()): Promise<'
       actor_id: null,
       actor_name: 'Shared bill link',
       type: 'bill_upload',
-      message: `Customer uploaded a light bill from the shared link. Account number: ${accountNumber}. File: ${fileName}.`,
+      message: `Customer uploaded a light bill from the shared link.${accountNote} File: ${fileName}.`,
       created_at: createdAt,
     }),
   )
@@ -134,6 +148,7 @@ export async function saveBillIntake(body: unknown, now = new Date()): Promise<'
     customerName: customer.name,
     esiid,
     accountNumber,
+    accountMatches: !storedAccount || storedAccount === accountNumber,
     fileName,
   })
 
