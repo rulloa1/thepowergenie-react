@@ -13,6 +13,7 @@ import { assertSameOrigin, clientIp, honeypotTripped, HttpError, isRecord, json,
 import { sendCustomEmail } from './notify.js'
 import { enforceRateLimit } from './rate-limit.js'
 import { supabaseFetch } from './supabase.js'
+import { dashboardUrl } from './partnerPortal.js'
 
 /**
  * Partner sign-up (POST /api/partner) and the public name lookup for a partner page
@@ -35,6 +36,15 @@ export type PartnerLinkResponse = PartnerPublic & {
   link: string
   qrUrl: string
   existing: boolean
+  /** Private dashboard link. Only on the screen that created the page, never for a repeat email. */
+  dashboardUrl?: string
+}
+
+async function newPartnerDashboardUrl(slug: string): Promise<string | undefined> {
+  const response = await supabaseFetch(`${TABLE}?select=id,dashboard_key_version&slug=eq.${encodeURIComponent(slug)}&limit=1`)
+  if (!response.ok) return undefined
+  const [row] = (await response.json().catch(() => [])) as { id: string; dashboard_key_version?: number }[]
+  return row?.id ? dashboardUrl(row.id, row.dashboard_key_version ?? 1) : undefined
 }
 
 function linkResponse(row: PartnerRow, existing: boolean): PartnerLinkResponse {
@@ -137,6 +147,7 @@ async function sendWelcome(signup: PartnerSignup, result: PartnerLinkResponse): 
     '',
     `Your link: ${result.link}`,
     `Your QR code: ${result.qrUrl}`,
+    ...(result.dashboardUrl ? ['', 'Your private dashboard (keep this to yourself, it signs you in):', result.dashboardUrl] : []),
     '',
     'The Power Genie team',
   ].join('\n')
@@ -163,6 +174,8 @@ export async function handlePartnerSignup(request: Request): Promise<Response> {
   const existing = await selectOne(`email=eq.${encodeURIComponent(parsed.value.email)}`, false)
   const row = existing ?? await createPartner(parsed.value)
   const partner = linkResponse(row, !!existing)
+  // Someone typing a partner's email again gets the public link back, never the private one.
+  if (!existing) partner.dashboardUrl = await newPartnerDashboardUrl(row.slug)
   const emailed = await sendWelcome(parsed.value, partner)
   return json({ ok: true, partner, emailed })
 }

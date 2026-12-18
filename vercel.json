@@ -92,7 +92,7 @@
       "destination": "/video-studio.html"
     },
     {
-      "source": "/api/(chat|uploads|bill-intake|bill|lead|slots|visit|invite|partner)",
+      "source": "/api/(chat|uploads|bill-intake|bill|lead|slots|visit|invite|partner-portal|partner)",
       "destination": "/api/assistant?route=$1"
     },
     {

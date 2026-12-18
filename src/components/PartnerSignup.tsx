@@ -9,9 +9,10 @@ import {
   PRODUCTION_SITE,
   type PartnerPublic,
 } from '../../shared/partner';
+import { PARTNER_PORTAL_PATH } from '../../shared/partnerPortal';
 import LegalFooter from './LegalFooter';
 
-type PartnerResult = PartnerPublic & { link: string; qrUrl: string; existing: boolean };
+type PartnerResult = PartnerPublic & { link: string; qrUrl: string; existing: boolean; dashboardUrl?: string };
 
 const PRESENTS = 'presents the PowerGenie Experience';
 const field = 'w-full min-h-12 rounded-xl border border-[#1A1A2E]/12 bg-[#F8FAFC] px-4 py-3 text-[1rem] text-[#1A1A2E] placeholder:text-[#94A0B4] transition focus:bg-white focus:outline-none focus:border-[#C24E00] focus:ring-4 focus:ring-[#FF6B00]/15';
@@ -282,10 +283,28 @@ const PartnerSignup = forwardRef<HTMLElement>(function PartnerSignup(_props, ref
                     ? <>We also emailed your link and QR code to <strong className="text-[#1A1A2E] break-all">{email}</strong>.</>
                     : <>Save your QR code and link now. If you lose them, enter the same email here and you will get this same link back.</>}
                 </p>
-                <button type="button" onClick={startOver} className="mt-4 inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-[0.86rem] font-semibold text-[#0066CC] underline-offset-4 hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066CC] rounded">
+                {result.dashboardUrl && (
+                  <div className="mt-5 rounded-xl border border-[#FFB77C] bg-[#FFF8F2] px-4 py-3" data-testid="partner-dashboard-key">
+                    <p className="m-0 text-[0.86rem] font-bold text-[#6D3900]">Your private dashboard link</p>
+                    <p className="m-0 mt-0.5 text-[0.8rem] leading-relaxed text-[#6D3900]/85">It signs you in to your stats. Save it somewhere safe and don't share it.</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <button type="button" onClick={() => copy('dashboard', result.dashboardUrl || '', 'Copy your private dashboard link')} className={quietButton}>
+                        {copied === 'dashboard' ? <Check className="h-4 w-4 text-[#0B7A55]" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                        {copied === 'dashboard' ? 'Copied' : 'Copy private link'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+                <a href={result.dashboardUrl || PARTNER_PORTAL_PATH} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1A1A2E] px-5 font-semibold text-[0.9rem] text-white transition hover:bg-[#0B192C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] focus-visible:ring-offset-2" data-testid="partner-portal-link">
+                  Open your partner dashboard
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+                <button type="button" onClick={startOver} className="inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-[0.86rem] font-semibold text-[#0066CC] underline-offset-4 hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0066CC] rounded">
                   <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                   Sign up someone else
                 </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={onSubmit} className="relative rounded-[24px] bg-white text-[#1A1A2E] p-[clamp(20px,3vw,32px)] shadow-[0_24px_60px_rgba(0,0,0,0.3)] grid gap-5">
