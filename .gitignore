@@ -22,6 +22,9 @@ scripts/seedance-*.txt
 /Lease-*.pdf
 /tmp/statement-address/
 
+# Customer documents live in the private `powergenie` Storage bucket, never in git.
+private-assets/
+
 # Local Claude Code settings and hook output
 .claude/settings.local.json
 .claude/hooks/
