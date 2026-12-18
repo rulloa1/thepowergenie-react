@@ -1047,7 +1047,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
             style={{ '--sw-accent': s.accent || '', '--sw-accent-ink': accentInk(s.accent) } as React.CSSProperties}
           >
             {i === 0 && presenter && (
-              <div className="sw-presenter relative mb-5 max-md:mb-3 pointer-events-auto" data-testid="partner-presenter">
+              <div className={cn("sw-presenter relative mb-5 max-md:mb-3 pointer-events-auto", presenter.name.startsWith("Your Name.") && "max-w-3xl rounded-[28px] border border-white/15 bg-[linear-gradient(145deg,rgba(5,18,39,.88),rgba(9,38,65,.76))] p-5 shadow-[0_24px_70px_rgba(0,0,0,.32)] backdrop-blur-md sm:p-8")} data-testid="partner-presenter">
                 {presenter.eyebrow && (
                   <p className="m-0 mb-2 inline-flex items-center gap-2 rounded-full border border-[#FF6B00]/30 bg-[color-mix(in_srgb,#fff_70%,transparent)] px-3 py-1 font-[family:var(--sw-font-display)] text-[0.7rem] font-bold uppercase tracking-[0.16em] text-[#A84300] backdrop-blur-sm max-md:hidden">
                     <span aria-hidden="true">✦</span>
@@ -1057,6 +1057,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
                 <p
                   className={cn(
                     'sw-presenter__name m-0 font-[family:var(--sw-font-display)] font-extrabold leading-[0.98] tracking-[-0.02em] break-words text-[#C24E00] supports-[background-clip:text]:text-transparent bg-clip-text bg-[linear-gradient(100deg,#FF6B00_0%,#FF9A3C_45%,#C24E00_100%)] [filter:drop-shadow(0_6px_22px_rgba(255,107,0,0.22))]',
+                    presenter.name.startsWith('Your Name.') && 'text-white bg-none supports-[background-clip:text]:text-white [filter:none]',
                     presenter.name.length > 22
                       ? 'text-[clamp(1.7rem,3.4vw,2.6rem)] max-md:text-[1.5rem]'
                       : 'text-[clamp(2.3rem,4.8vw,3.7rem)] max-md:text-[1.9rem]',
@@ -1072,7 +1073,7 @@ export default function ScrollWorld({ config, text, hint, ctaLabel, topbarExtra,
                   <p className="m-0 mt-2 text-[0.88rem] font-semibold text-[var(--sw-ink-soft)] max-md:text-[0.8rem]">{presenter.detail}</p>
                 )}
                 {presenter.cta && (
-                  <a href={presenter.cta.href} className="mt-3.5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1A1A2E] px-5 text-[0.9rem] font-bold text-white no-underline shadow-[0_10px_24px_rgba(26,26,46,0.25)] transition hover:-translate-y-0.5 hover:bg-[#262642] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] focus-visible:ring-offset-2 max-md:min-h-10 max-md:text-[0.82rem]">
+                  <a href={presenter.cta.href} className={cn("mt-3.5 inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1A1A2E] px-5 text-[0.9rem] font-bold text-white no-underline shadow-[0_10px_24px_rgba(26,26,46,0.25)] transition hover:-translate-y-0.5 hover:bg-[#262642] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF6B00] focus-visible:ring-offset-2 max-md:min-h-10 max-md:text-[0.82rem]", presenter.name.startsWith("Your Name.") && "min-h-14 bg-[#FF9A12] px-7 text-base font-extrabold text-[#10264D] shadow-[0_12px_28px_rgba(255,154,18,.3)] hover:bg-[#FFB13D]")}>
                     {presenter.cta.label}
                   </a>
                 )}
